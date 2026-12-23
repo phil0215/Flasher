@@ -439,7 +439,10 @@
       '<div class="modal-body"><p class="confirm-msg">' + (opts.html || esc(opts.message || '')) + '</p></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>' + esc(opts.cancelText || '取消') + '</button>' +
       '<button class="btn ' + (opts.danger ? 'btn-danger' : 'btn-primary') + '" type="button" data-modal-ok>' + esc(opts.okText || '确定') + '</button></div>',
-      { small: true, focusSelector: opts.danger ? '.modal-foot .btn-ghost[data-modal-close]' : '[data-modal-ok]', returnFocusSelector: opts.returnFocusSelector }
+      // 所有确认弹窗默认把焦点放在「取消 / 继续」这一侧，而不是主操作按钮：
+      // 删除、清空等危险操作本来就不能一按回车就执行；「结束本次学习 / 抽查」这类弹窗若默认聚焦「结束并查看小结」，
+      // 用户按 Esc 唤出确认后顺手再按一次回车就会把做到一半的练习直接结束。想要继续，回车 / 空格都留在安全选项上。
+      { small: true, focusSelector: '.modal-foot .btn-ghost[data-modal-close]', returnFocusSelector: opts.returnFocusSelector }
     );
   }
   function runConfirm() {

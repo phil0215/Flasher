@@ -56,7 +56,8 @@
       var sumLapses = all.reduce(function (a, w) { return a + w.lapses; }, 0);
       var maxLapses = all.reduce(function (a, w) { return Math.max(a, w.lapses); }, 0);
       var deck = st.deckId > 0 ? Store.getDeck(st.deckId) : null;
-      var practiceHref = 'study.html?mode=wrong' + (st.deckId > 0 ? '&deck=' + st.deckId : '');
+      // 错题回顾的「重练错题（N 张）」是直接开做的行动按钮：带 start=1 直接进入答题，不再落到设置页让人多点一次「开始学习」
+      var practiceHref = 'study.html?mode=wrong&start=1' + (st.deckId > 0 ? '&deck=' + st.deckId : '');
 
       var head = '<div class="page-head">' +
         '<div><h1>' + icon('wrong', 22) + ' 错题回顾' + (deck ? ' <small>· ' + esc(deck.name) + '</small>' : '') + '</h1>' +
