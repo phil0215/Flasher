@@ -501,6 +501,9 @@
       if (paletteOpen) closePalette(); else openPalette();
       return;
     }
+    // 其余带 Ctrl / ⌘ / Alt 的组合键留给浏览器与系统：Ctrl+1…4 切标签页、Ctrl+Z 撤销、Ctrl+Space 切输入法。
+    // 不能漏进页面快捷键，否则做题时按一次 Ctrl+1 会被当成「重来」评分、Ctrl+Space 直接把答案翻出来。
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     var t = ev.target;
     var tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(t && t.isContentEditable);
@@ -621,6 +624,16 @@
       root.addEventListener('pageshow', onPageShow);
     }
     document.addEventListener('visibilitychange', onVisibilityChange);
+    // 页面长期开着跨过午夜（电脑常驻 / 平板挂屏）：每 60 秒对一次日期，跨天就按新的一天重算
+    // 「今日待学 / 今日已学 / 连续打卡 / 本月打卡」，不用等切走再切回来；做题中让路（isBusy）。
+    if (root.setInterval) {
+      root.setInterval(function () {
+        if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+        if (!currentDef) return;
+        if (currentDef.isBusy && currentDef.isBusy()) return;
+        if (S.today() !== lastRenderDay) rerender(true);
+      }, 60000);
+    }
     if (root.matchMedia) {
       try {
         var mq = root.matchMedia('(prefers-color-scheme: dark)');

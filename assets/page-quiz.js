@@ -1,7 +1,7 @@
 // 星卡片网页版 · 随机抽查（自测「会 / 不会」→ 正确率 + 错题重做）
 (function (root) {
   'use strict';
-  var C = root.FCore, S = root.FScheduler, Store = root.FStore, FUI = root.FUI;
+  var C = root.FCore, Store = root.FStore, FUI = root.FUI;
   var icon = C.icon, esc = C.esc;
 
   var q = makeState({});
@@ -60,8 +60,7 @@
     var card = Store.getCard(q.queue[q.idx]);
     if (!card) { q.idx++; next(); return; }
     var elapsed = Math.max(0, Math.round((Date.now() - q.cardShownAt) / 1000));
-    // 抽查不改调度、不写复习记录
-    Store.gradeCard(card, ok ? S.G_EASY : S.G_AGAIN, Store.getDeck(card.deckId), elapsed, true);
+    // 抽查不改调度、不写复习记录：不调用 Store.gradeCard（cram 分支什么都不改，只白做一次深拷贝），只记本轮对错与用时
     q.results.push({ cardId: card.id, ok: !!ok, elapsed: elapsed });
     q.idx++;
     next();

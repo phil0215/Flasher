@@ -90,7 +90,7 @@
         '</div>' +
       '</div>';
 
-      pausedNote = (all.length > 0 && paused.length > 0)
+      var pausedNotice = (all.length > 0 && paused.length > 0)
         ? '<p class="summary-pending">' + icon('pause', 15) + ' 另有 ' + paused.length + ' 张错题已暂停，未计入本页与重练。 <a class="link-btn" href="browse.html?state=suspended">查看已暂停卡片</a></p>'
         : '';
       var body;
@@ -126,7 +126,7 @@
         }).join('') + '</div>' + paginationHtml(all.length, pages);
       }
 
-      return '<div class="page page-wrong">' + head + stats + pausedNote + (all.length > 0 ? toolbar : '') + body + '</div>';
+      return '<div class="page page-wrong">' + head + stats + pausedNotice + (all.length > 0 ? toolbar : '') + body + '</div>';
     },
     onAction: function (action, el) {
       if (action === 'wrong-sort') { st.sort = el.getAttribute('data-sort') || 'lapses'; st.page = 1; root.FApp.rerender(true); return true; }
