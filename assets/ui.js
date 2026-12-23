@@ -272,7 +272,7 @@
           '<div><span>难度系数</span><b>' + c.ease.toFixed(2) + '</b></div>' +
           '<div><span>当前间隔</span><b>' + (c.state === S.STATE_RELEARN && c.interval > 0 ? '重学中（原 ' + esc(S.fmtInterval(c.interval)) + '）' : (c.interval > 0 ? esc(S.fmtInterval(c.interval)) : '—')) + '</b></div>' +
           '<div><span>学习步骤</span><b>' + stepText + '</b></div>' +
-          '<div><span>遗忘次数</span><b>' + c.lapses + '</b></div>' +
+          '<div><span>复习遗忘次数</span><b>' + c.lapses + '</b></div>' +
           '<div><span>创建时间</span><b>' + esc(C.fmtDate(c.created)) + '</b></div>' +
           '<div><span>首次学习</span><b>' + (c.firstDay > 0 ? esc(C.fmtMonthDay(c.firstDay)) : '—') + '</b></div>' +
           '<div><span>上次学习</span><b>' + (c.lastDay > 0 ? esc(C.fmtMonthDay(c.lastDay)) : '—') + '</b></div>' +

@@ -88,7 +88,7 @@
     var left = Math.max(0, q.queue.length - q.results.length);
     C.openConfirm({
       title: '结束本次抽查？',
-      message: '已完成 ' + q.results.length + ' / ' + q.queue.length + ' 题；剩下 ' + left + ' 题不会记录，也不会进入错题清单。',
+      message: '已完成 ' + q.results.length + ' / ' + q.queue.length + ' 题；剩下 ' + left + ' 题将跳过，只统计已完成的题目。抽查不改动复习进度，也不会写入复习记录。',
       okText: '结束并查看结果', cancelText: '继续抽查',
       returnFocusSelector: '#view',
       onOk: function () { finish('exit'); }
@@ -201,7 +201,7 @@
         '<span class="result-meta">' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
     }).join('');
     var wrongHtml = wrong.length === 0 ? '' :
-      '<section class="card"><div class="card-head"><h2>错题清单</h2><span class="count-badge warn">' + wrong.length + '</span></div><ul class="wrong-review-list">' +
+      '<section class="card"><div class="card-head"><h2>本次答错</h2><span class="count-badge warn">' + wrong.length + '</span></div><ul class="wrong-review-list">' +
         wrong.map(function (r) {
           var c = Store.getCard(r.cardId);
           var n = c ? Store.getNote(c.noteId) : null;

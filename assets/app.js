@@ -190,11 +190,12 @@
         var target = document.querySelector('#view ' + focusSel);
         if (target && target.focus && !target.disabled) {
           try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
-          restored = true;
+          // 隐藏的批量栏按钮（display:none）无法获得焦点，必须确认 activeElement 真的落上去再算恢复成功
+          restored = document.activeElement === target;
         }
       } catch (e2) {}
     }
-    // 重渲染后原焦点控件已消失（删除牌组 / 清空数据 / 批量删除等）：把焦点收回到主视图，别让键盘和读屏掉回 BODY
+    // 重渲染后原焦点控件已消失或变成隐藏控件（删除牌组 / 清空数据 / 批量移动、暂停、恢复等）：把焦点收回到主视图，别让键盘和读屏掉回 BODY
     if (!restored && (focusOnView || hadViewFocus)) {
       var view = document.getElementById('view');
       if (view && view.focus) { try { view.focus({ preventScroll: true }); } catch (e3) { try { view.focus(); } catch (e4) {} } }

@@ -79,7 +79,7 @@
         '<div class="row-meta">' + FUI.statePill(vm) +
           (Store.isMarked(c.id) ? '<span class="star-flag" role="img" aria-label="已星标" title="已星标">' + icon('star', 13) + '</span>' : '') +
           '<span class="row-due">' + esc(S.dueLabel(c)) + '</span>' +
-          (c.lapses > 0 ? '<span class="row-lapses" title="遗忘次数">遗忘 ' + c.lapses + '</span>' : '') +
+          (c.lapses > 0 ? '<span class="row-lapses" title="复习阶段遗忘次数">遗忘 ' + c.lapses + '</span>' : '') +
         '</div>' +
       '</div>';
     }).join('') + '</div>';

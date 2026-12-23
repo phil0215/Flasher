@@ -178,8 +178,9 @@
     // 对比度感知：按钮文字、作为文字色使用时的主题墨色都保证可读
     de.style.setProperty('--on-primary', pickOnColor(info.base));
     de.style.setProperty('--on-primary-end', pickOnColor(info.end));
-    // 主题墨色要同时用于页面底色、白色卡片和 12%~13% 主题色浅底，按最不利的浅底计算
-    var inkBg = mixHex(info.base, dark ? '#16191F' : '#FFFFFF', 0.87);
+    // 主题墨色要用于页面底色、卡片、surface-2 抽屉底以及 9%~14% 主题色浅底（标签 / 胶囊 / 选中态）；
+    // 按最不利的底色计算：surface-2 上叠 14% 主题色（亮色 #F7F8FA、深色 #1C2028），保证 30 套预设下均达 4.5:1 以上
+    var inkBg = mixHex(info.base, dark ? '#1C2028' : '#F7F8FA', 0.86);
     var ink = readableInk(info.base, inkBg);
     de.style.setProperty('--primary-ink', ink);
     de.style.setProperty('--primary-ink-rgb', rgbOf(ink).join(','));

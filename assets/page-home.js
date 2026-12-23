@@ -114,7 +114,7 @@
         var front = note ? note.front : '（笔记已丢失）';
         return '<li><button class="mini-item" type="button" data-action="open-card" data-card="' + w.card.id + '">' +
           '<span class="mini-front">' + esc(front) + '</span>' +
-          '<span class="mini-meta">' + (w.lastGrade >= 0 ? FUI.gradePill(w.lastGrade) : '') + '<small>遗忘 ' + w.lapses + ' 次</small></span>' +
+          '<span class="mini-meta">' + (w.lastGrade >= 0 ? FUI.gradePill(w.lastGrade) : '') + '<small>' + (w.lapses > 0 ? '遗忘 ' + w.lapses + ' 次' : '尚未遗忘过') + '</small></span>' +
           '</button></li>';
       }).join('') + '</ul>' +
         '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="wrong.html">' + icon('wrong', 15) + ' 查看全部错题</a></div>';

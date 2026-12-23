@@ -130,7 +130,7 @@
           : '<ul class="mini-list">' + weakRows.map(function (row) {
               return '<li><button class="mini-item" type="button" data-action="open-card" data-card="' + row.card.id + '">' +
                 '<span class="mini-front">' + esc(row.note ? row.note.front : '（笔记已丢失）') + '</span>' +
-                '<span class="mini-meta">' + (row.lastGrade >= 0 ? FUI.gradePill(row.lastGrade) : '') + '<small>遗忘 ' + row.card.lapses + ' 次</small></span></button></li>';
+                '<span class="mini-meta">' + (row.lastGrade >= 0 ? FUI.gradePill(row.lastGrade) : '') + '<small>' + (row.card.lapses > 0 ? '遗忘 ' + row.card.lapses + ' 次' : '尚未遗忘过') + '</small></span></button></li>';
             }).join('') + '</ul>' +
             '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="study.html?deck=' + id + '&mode=wrong">' + icon('play', 15) + ' 重练错题</a></div>') +
         '</section>';

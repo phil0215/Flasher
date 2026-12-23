@@ -74,8 +74,8 @@
       var tiles = [
         { label: '在学错题', value: all.length, sub: paused.length > 0 ? ('不含已暂停（全部 ' + (all.length + paused.length) + ' 张）') : '含所有子牌组', cls: all.length > 0 ? 'hot' : '' },
         { label: '最近评为「重来」', value: hardCount, sub: '最近一次评分是重来' + pausedNote, cls: '' },
-        { label: '平均遗忘次数', value: all.length ? (sumLapses / all.length).toFixed(1) : '0', sub: '次 / 张' + pausedNote, cls: '' },
-        { label: '最高遗忘次数', value: maxLapses, sub: '次' + pausedNote, cls: '' }
+        { label: '平均遗忘次数', value: all.length ? (sumLapses / all.length).toFixed(1) : '0', sub: '复习阶段 · 次 / 张' + pausedNote, cls: '' },
+        { label: '最高遗忘次数', value: maxLapses, sub: '复习阶段 · 次' + pausedNote, cls: '' }
       ];
       var stats = '<section class="stat-grid stat-grid-4">' + tiles.map(function (t) {
         return '<div class="stat-tile' + (t.cls ? ' ' + t.cls : '') + '"><div class="stat-body"><span class="stat-label">' + esc(t.label) + '</span><b class="stat-value">' + esc(String(t.value)) + '</b><small class="stat-sub">' + esc(t.sub) + '</small></div></div>';
@@ -90,7 +90,7 @@
         '</div>' +
       '</div>';
 
-      var pausedNote = (all.length > 0 && paused.length > 0)
+      pausedNote = (all.length > 0 && paused.length > 0)
         ? '<p class="summary-pending">' + icon('pause', 15) + ' 另有 ' + paused.length + ' 张错题已暂停，未计入本页与重练。 <a class="link-btn" href="browse.html?state=suspended">查看已暂停卡片</a></p>'
         : '';
       var body;
@@ -116,7 +116,7 @@
               '<span class="row-sub">' + esc(d ? d.name : '未知牌组') + (note && note.tags ? ' · ' + esc(note.tags) : '') + '</span>' +
             '</button>' +
             '<div class="row-meta">' +
-              '<span class="pill lapses-pill" title="遗忘次数">遗忘 ' + w.lapses + ' 次</span>' +
+              (w.lapses > 0 ? '<span class="pill lapses-pill" title="复习阶段遗忘次数">遗忘 ' + w.lapses + ' 次</span>' : '') +
               (w.lastGrade >= 0 ? FUI.gradePill(w.lastGrade) : '') +
               FUI.statePill(vm) +
               (w.lastTs > 0 ? '<span class="row-due" title="最近评分时间：' + esc(C.fmtDateTime(w.lastTs)) + '">' + esc(C.relTime(w.lastTs)) + '</span>' : '') +
