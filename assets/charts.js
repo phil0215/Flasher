@@ -5,6 +5,38 @@
   var C = root.FCore;
   function esc(s) { return C ? C.esc(s) : String(s == null ? '' : s); }
 
+  // 估算坐标轴标签在 10.5px 字号下的像素宽度：中日韩全角字按 10.5px，数字 / 斜杠 / 加号按约 6.2px
+  function labelPx(s) {
+    s = String(s == null ? '' : s);
+    var w = 0;
+    for (var i = 0; i < s.length; i++) w += /[\u2e80-\u9fff\uff00-\uffef]/.test(s.charAt(i)) ? 10.5 : 6.2;
+    return w;
+  }
+
+  // 柱状图画布应该画多宽：取 #view 里 .card 的真实内容宽度，让 viewBox 与渲染宽度 1:1。
+  // 以前桌面写死 640，在 1440 宽屏上整张 SVG 被放大 1.7 倍，坐标轴文字被拉成 16~17px、柱条也粗得离谱。
+  function canvasWidth() {
+    try {
+      var d = root.document, v = d && d.getElementById ? d.getElementById('view') : null;
+      if (v && v.clientWidth) {
+        var cs = root.getComputedStyle ? root.getComputedStyle(v) : null;
+        var w = v.clientWidth - (cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 32);
+        var card = v.querySelector ? v.querySelector('.card') : null;
+        var padX = 42; // 桌面 .card：左右内边距 20×2 + 边框 2
+        if (card && root.getComputedStyle) {
+          var c2 = root.getComputedStyle(card);
+          padX = (parseFloat(c2.paddingLeft) || 0) + (parseFloat(c2.paddingRight) || 0) +
+            (parseFloat(c2.borderLeftWidth) || 0) + (parseFloat(c2.borderRightWidth) || 0);
+        } else if (root.matchMedia && root.matchMedia('(max-width: 640px)').matches) {
+          padX = 32; // 手机 .card：左右内边距 15×2 + 边框 2
+        }
+        w -= padX;
+        if (w >= 220) return Math.round(w);
+      }
+    } catch (e) {}
+    return 0;
+  }
+
   // 环形进度：percent 0..1
   function ring(opts) {
     opts = opts || {};
@@ -43,30 +75,30 @@
     var firstDow = new Date(days[0].day * 86400000).getUTCDay();
     var pad = (firstDow + 6) % 7;
     var weeks = Math.ceil((pad + days.length) / 7);
-    var monthLabels = [];
-    for (var w = 0; w < weeks; w++) monthLabels.push('');
+    var monthLabels = [], colMonth = [];
+    for (var w = 0; w < weeks; w++) { monthLabels.push(''); colMonth.push(-1); }
+    // 每一列 = 一周：用这一列里第一个“有数据的日期”所在月份作为该列的月份。
+    // 这样 6 月只剩半周时也能标在第一列，7 月从自己那一周开始标，而不是被间距规则整月吞掉。
+    for (var j = 0; j < days.length; j++) {
+      var cj = Math.floor((pad + j) / 7);
+      if (colMonth[cj] === -1) colMonth[cj] = C.dateFromDay(days[j].day).getMonth();
+    }
+    var lastMonth = -1, lastLabelCol = -10;
+    for (var c = 0; c < weeks; c++) {
+      var m = colMonth[c];
+      if (m < 0 || m === lastMonth) continue;
+      // 两个月份标签只隔不到 2 列（数据从月末几天开始时）时，放弃前一个只露了半周的标签，避免窄屏叠字
+      if (c - lastLabelCol < 2 && lastLabelCol >= 0) monthLabels[lastLabelCol] = '';
+      monthLabels[c] = (m + 1) + '月';
+      lastLabelCol = c;
+      lastMonth = m;
+    }
     var cells = '';
     for (var p = 0; p < pad; p++) cells += '<i class="hm-cell hm-pad" aria-hidden="true"></i>';
-    var lastMonth = -1;
-    var lastLabelCol = -10;
     var total = 0, active = 0, max = 0;
     for (var i = 0; i < days.length; i++) {
       var d = days[i];
       var idx = pad + i;
-      var row = idx % 7;
-      var col = Math.floor(idx / 7);
-      var dt = C.dateFromDay(d.day);
-      if (row === 0) {
-        var m = dt.getMonth();
-        if (m !== lastMonth) {
-          // 两个月起始列太近时跳过后一个标签，避免窄屏上“6月7月”叠在一起
-          if ((col > 0 || lastMonth === -1) && col - lastLabelCol >= 4) {
-            monthLabels[col] = (m + 1) + '月';
-            lastLabelCol = col;
-          }
-          lastMonth = m;
-        }
-      }
       total += d.count;
       if (d.count > 0) active++;
       if (d.count > max) max = d.count;
@@ -95,9 +127,11 @@
     values = (values || []).map(function (v) { return Number(v) || 0; });
     labels = labels || [];
     var H = opts.height || 168;
-    var W = (root.innerWidth && root.innerWidth <= 680) ? Math.max(300, root.innerWidth - 40) : 640;
     var padL = opts.yAxis ? 30 : 10, padR = 10, padT = opts.showValues ? 20 : 10, padB = labels.length ? 24 : 8;
     if (!values.length) return '<div class="chart-empty">' + esc(opts.emptyText || '暂无数据') + '</div>';
+    // 画布宽度 = 卡片真实内容宽度（viewBox 与渲染宽度 1:1）；拿不到时退回旧的视口估算
+    var hostW = opts.width || canvasWidth();
+    var W = hostW || ((root.innerWidth && root.innerWidth <= 680) ? Math.max(300, root.innerWidth - 40) : 640);
     var rawMax = Math.max.apply(null, values);
     var allZero = rawMax <= 0;
     // 带 Y 轴时把上限取成偶数，半格刻度就是整数（如最大值 13 → 14 / 7 / 0）
@@ -109,9 +143,17 @@
     var plotH = H - padT - padB;
     var step = plotW / n;
     var gap = n > 60 ? 0.8 : (n > 30 ? 1.4 : (n > 14 ? 2.5 : 5));
-    var bw = Math.max(1.5, step - gap);
+    // 宽屏上每根柱最多 40px：14 根柱不再被拉成 70px 宽的“大砖块”，多出来的宽度居中留白
+    var bw = Math.min(Math.max(1.5, step - gap), 40);
     var rects = '';
-    var labelStep = n > 30 ? 7 : (n > 14 ? (W < 480 ? 7 : 3) : (n > 8 ? 2 : 1));
+    // 刻度密度跟着标签真实宽度走：放得下就全部标出（宽屏 14 天图能把今天 / 明天 / 后天…全标齐），
+    // 放不下再按步长抽稀，并限制在约 15 个刻度以内
+    var labelStep = 1;
+    if (labels.length && n > 1) {
+      var widest = 0;
+      for (var li = 0; li < labels.length; li++) widest = Math.max(widest, labelPx(labels[li]));
+      labelStep = Math.max(Math.ceil((widest + 8) / Math.max(1, step)), Math.ceil(n / 15), 1);
+    }
     for (var i = 0; i < n; i++) {
       var v = values[i];
       var h = max > 0 ? (v / max) * plotH : 0;

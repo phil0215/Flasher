@@ -146,7 +146,8 @@
 
   root.FApp.registerPage('browse', {
     title: '卡片浏览',
-    hideNew: false,
+    // 卡片浏览页自己右上角已有主按钮「新建卡片」，再叠一个顶栏同名红按钮就是两个一模一样的 CTA 上下挨着
+    hideNew: true,
     pickDeck: function () { return st.deckId > 0 ? st.deckId : 0; },
     init: function (ctx) {
       st = {

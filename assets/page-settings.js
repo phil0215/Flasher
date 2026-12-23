@@ -38,6 +38,30 @@
       '</div>';
   }
 
+  // 只更新主题相关节点（色块选中态 / 当前主题名 / 自定义按钮文案），不整页重绘：
+  // 整页 innerHTML 替换若发生在「输入框失焦 → 鼠标正按在旁边按钮上」的瞬间，会把紧接着的第一次点击吞掉。
+  function syncThemeUI() {
+    var st = Store.state.settings;
+    var active = st.themeIndex >= 0 && st.themeIndex < C.THEMES.length ? st.themeIndex : -1;
+    var cur = document.querySelector('.theme-current b');
+    if (cur) cur.textContent = C.themeInfo().name;
+    C.$$('.swatch').forEach(function (el) {
+      var on = parseInt(el.getAttribute('data-i'), 10) === active;
+      el.classList.toggle('active', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var btn = document.querySelector('[data-action="set-custom"]');
+    if (btn) {
+      var using = st.themeIndex === C.CUSTOM_THEME;
+      btn.classList.toggle('active', using);
+      btn.textContent = using ? '正在使用自定义' : '使用自定义颜色';
+    }
+    var hex = document.getElementById('customHex');
+    if (hex) hex.value = st.customHex || '#F0605F';
+    var col = document.getElementById('customColor');
+    if (col) col.value = C.tryNormalizeHex(st.customHex) || '#F0605F';
+  }
+
   function dataStats() {
     var s = Store.state;
     var bytes = 0;
@@ -49,7 +73,7 @@
     var rows = [
       ['牌组', s.decks.length + ' 个'],
       ['笔记', s.notes.length + ' 条'],
-      ['卡片', s.cards.length + ' 张（未暂停 ' + Store.totalCards + ' 张）'],
+      ['卡片', s.cards.length + ' 张' + (Store.totalCards !== s.cards.length ? '（未暂停 ' + Store.totalCards + ' 张）' : '')],
       ['复习记录', s.revlog.length + ' 条'],
       ['星标卡片', (s.marked || []).length + ' 张'],
       ['本地数据占用（约）', size]
@@ -171,18 +195,18 @@
         var colorSaved = Store.persist();
         C.applyTheme();
         C.toastSaved(colorSaved, '已应用自定义颜色 ' + hex, '自定义颜色已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
-        root.FApp.rerender(true);
+        syncThemeUI();
         return;
       }
       if (t.id === 'customHex') {
         var norm = C.tryNormalizeHex(t.value);
-        if (!norm) { C.toast('请输入有效的颜色，例如 #F0605F', 'err'); root.FApp.rerender(true); return; }
+        if (!norm) { C.toast('请输入有效的颜色，例如 #F0605F', 'err'); syncThemeUI(); return; }
         st.customHex = norm;
         st.themeIndex = C.CUSTOM_THEME;
         var hexSaved = Store.persist();
         C.applyTheme();
         C.toastSaved(hexSaved, '已应用自定义颜色 ' + norm, '自定义颜色已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
-        root.FApp.rerender(true);
+        syncThemeUI();
         return;
       }
       if (t.id === 'importFile') {
@@ -208,7 +232,12 @@
       } else return;
       var settingSaved = Store.persist();
       C.toastSaved(settingSaved, '设置已保存', '设置已应用到当前页面，但写入本机存储失败，刷新后会恢复原设置');
-      root.FApp.rerender(true);
+      // 不整页重绘：只把钳制后的数值写回输入框。整页重绘会在失焦瞬间换掉 DOM，
+      // 用户改完数字顺手点旁边的「大号」「浅色」等按钮时，第一次点击会被吞掉（要点两下）。
+      if (t.tagName === 'INPUT') {
+        var shown = String(st[key]);
+        if (t.value !== shown) t.value = shown;
+      }
     },
     onAction: function (action, el) {
       var st = Store.state.settings;

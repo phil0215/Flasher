@@ -76,7 +76,8 @@
 
   function renderForecast() {
     var f = Store.forecast(14);
-    var labels = f.map(function (_, i) { return i === 0 ? '今天' : (i === 1 ? '明天' : (i === 2 ? '后天' : '+' + i)); });
+    // 轴标签统一口径：今天 / 明天 / 后天 / +3天 …（旧版是 今天、后天、+4、+6，一半中文一半裸数字，还漏了「明天」）
+    var labels = f.map(function (_, i) { return i === 0 ? '今天' : (i === 1 ? '明天' : (i === 2 ? '后天' : '+' + i + '天')); });
     var sum = f.reduce(function (a, b) { return a + b; }, 0);
     var todayCount = f.length ? f[0] : 0;
     var aria = '未来 14 天每日到期的未暂停复习卡数量（不含新卡、学习中与已暂停，今天包含已逾期卡）：共 ' + sum + ' 张，今天 ' + todayCount + ' 张';
