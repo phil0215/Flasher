@@ -1238,7 +1238,8 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
 @media (max-width: 380px) {
   .top-new span { display: none; }
   .tab-item span { font-size: 10px; }
-  html[data-font="lg"] .page-stats .stat-grid { grid-template-columns: minmax(0, 1fr); }
+  html[data-font="lg"] .page-stats .stat-grid,
+  html[data-font="lg"] .page-home .stat-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* 大字号：整体放大界面（含弹窗、抽屉、命令面板与 toast） */
