@@ -45,6 +45,9 @@
     var active = st.themeIndex >= 0 && st.themeIndex < C.THEMES.length ? st.themeIndex : -1;
     var cur = document.querySelector('.theme-current b');
     if (cur) cur.textContent = C.themeInfo().name;
+    // 「外观」卡头同样写着「主题名 · 深/浅色」：自定义取色/输入色值时只做局部同步、不整页重绘，这里必须一并更新
+    var hint = document.querySelector('#set-appearance .card-hint');
+    if (hint) hint.textContent = C.themeInfo().name + ' · ' + (C.isDark() ? '深色' : '浅色');
     C.$$('.swatch').forEach(function (el) {
       var on = parseInt(el.getAttribute('data-i'), 10) === active;
       el.classList.toggle('active', on);
@@ -183,6 +186,7 @@
         Store.state.settings.customHex = hex;
         Store.state.settings.themeIndex = C.CUSTOM_THEME;
         C.applyTheme();
+        syncThemeUI();
       }
     },
     onChange: function (t) {
@@ -222,13 +226,13 @@
       if (key === 'newOrder') {
         st.newOrder = t.value === 'random' ? 'random' : 'created';
       } else if (key === 'limitMinutes') {
-        st.limitMinutes = C.clampInt(t.value, 0, 240, 25);
+        st.limitMinutes = C.clampInt(t.value, 0, 240, Number(st.limitMinutes));
       } else if (key === 'dailyGoal') {
-        st.dailyGoal = C.clampInt(t.value, 1, 2000, 50);
+        st.dailyGoal = C.clampInt(t.value, 1, 2000, st.dailyGoal);
       } else if (key === 'defaultNewPerDay') {
-        st.defaultNewPerDay = C.clampInt(t.value, 0, 9999, 20);
+        st.defaultNewPerDay = C.clampInt(t.value, 0, 9999, st.defaultNewPerDay);
       } else if (key === 'defaultRevPerDay') {
-        st.defaultRevPerDay = C.clampInt(t.value, 0, 9999, 200);
+        st.defaultRevPerDay = C.clampInt(t.value, 0, 9999, st.defaultRevPerDay);
       } else return;
       var settingSaved = Store.persist();
       C.toastSaved(settingSaved, '设置已保存', '设置已应用到当前页面，但写入本机存储失败，刷新后会恢复原设置');

@@ -118,13 +118,15 @@
       if (stepsEl && stepsEl.focus) { try { stepsEl.focus(); } catch (e) {} }
       return;
     }
+    // 编辑牌组时数字框被清空/填成非数字，应保留该牌组已有的值，不能静默退回全局默认值（否则改个名字就把自定义上限和毕业间隔洗掉）
+    var existing = id > 0 ? Store.getDeck(id) : null;
     var data = {
       id: id, name: name, parentId: parentId,
-      newPerDay: C.clampInt(fval(form, 'newPerDay'), 0, 9999, 20),
-      revPerDay: C.clampInt(fval(form, 'revPerDay'), 0, 9999, 200),
+      newPerDay: C.clampInt(fval(form, 'newPerDay'), 0, 9999, existing ? existing.newPerDay : 20),
+      revPerDay: C.clampInt(fval(form, 'revPerDay'), 0, 9999, existing ? existing.revPerDay : 200),
       steps: DB.parseSteps(stepParts.join(',')),
-      graduateInterval: C.clampInt(fval(form, 'graduateInterval'), 1, 3650, 1),
-      easyInterval: C.clampInt(fval(form, 'easyInterval'), 2, 3650, 4)
+      graduateInterval: C.clampInt(fval(form, 'graduateInterval'), 1, 3650, existing ? existing.graduateInterval : 1),
+      easyInterval: C.clampInt(fval(form, 'easyInterval'), 2, 3650, existing ? existing.easyInterval : 4)
     };
     if (data.graduateInterval > 3648) {
       C.toast('毕业间隔最大可设为 3648 天，以便「轻松间隔」保持在上限 3650 天内（至少多 2 天）', 'err');
