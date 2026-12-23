@@ -50,6 +50,8 @@
   }
 
   function fmtMinutes(mins) {
+    if (!(mins > 0)) return '不到1分钟';
+    if (mins < 1) return '不到1分钟';
     if (mins < 60) return Math.round(mins) + '分钟';
     var h = mins / 60;
     return h.toFixed(h < 10 ? 1 : 0) + '小时';
@@ -168,6 +170,7 @@
     if (c.state === STATE_LEARN || c.state === STATE_RELEARN) {
       var remain = c.dueTs - Date.now();
       if (remain <= 0) return '现在';
+      if (remain < 60000) return '1分钟内';
       return fmtMinutes(remain / 60000) + '后';
     }
     var diff = c.dueDay - t;

@@ -3,7 +3,10 @@
   'use strict';
 
   var KEY = 'flasher_web_v1';
+  var CORRUPT_KEY = 'flasher_web_v1_corrupt';
   var memory = null;
+  var lastSaveError = '';
+  var lastLoadError = '';
 
   function now() { return Date.now(); }
 
@@ -21,6 +24,20 @@
     };
   }
 
+  function defaultSettings() {
+    return {
+      colorMode: 'system',      // system | light | dark
+      themeIndex: 0,            // 0-29 预设，30 自定义
+      customHex: '#F0605F',
+      dailyGoal: 50,            // 每日复习目标（张）
+      defaultNewPerDay: 20,     // 新建牌组默认每日新卡
+      defaultRevPerDay: 200,    // 新建牌组默认每日复习
+      newOrder: 'created',      // created | random（新卡抽取顺序）
+      limitMinutes: 25,         // 限时练习默认时长
+      fontScale: 'std'          // std | lg
+    };
+  }
+
   function defaultState() {
     return {
       v: 1,
@@ -28,26 +45,28 @@
       notes: [],
       cards: [],
       revlog: [],
-      settings: { colorMode: 'system', themeIndex: 0, customHex: '#F0605F' },
+      marked: [],               // 星标卡片 id 列表（网页端扩展字段，不参与鸿蒙备份）
+      settings: defaultSettings(),
       seq: { deck: 1, note: 0, card: 0, revlog: 0 }
     };
   }
 
   function parseSteps(s) {
+    var MAX_STEP = 43200; // 30 天，防止误输入把卡片推到离谱的时间
     if (Array.isArray(s)) {
       var out = [];
       for (var i = 0; i < s.length; i++) {
         var v = Number(s[i]);
-        if (Number.isFinite(v) && v > 0) out.push(Math.round(v));
+        if (Number.isFinite(v) && v >= 1 && v <= MAX_STEP) out.push(Math.round(v));
       }
       return out.length > 0 ? out : [1];
     }
     if (typeof s === 'string') {
       var arr = [];
-      var parts = s.split(',');
+      var parts = s.split(/[,，\s]+/);
       for (var j = 0; j < parts.length; j++) {
         var n = parseInt(parts[j].trim(), 10);
-        if (!isNaN(n) && n > 0) arr.push(n);
+        if (!isNaN(n) && n >= 1 && n <= MAX_STEP) arr.push(n);
       }
       return arr.length > 0 ? arr : [1];
     }
@@ -69,8 +88,8 @@
       newPerDay: Math.max(0, Math.min(9999, Math.floor(num(src.newPerDay !== undefined ? src.newPerDay : src.new_per_day, 20)))),
       revPerDay: Math.max(0, Math.min(9999, Math.floor(num(src.revPerDay !== undefined ? src.revPerDay : src.rev_per_day, 200)))),
       steps: parseSteps(src.steps !== undefined ? src.steps : '1,10'),
-      graduateInterval: Math.max(1, Math.floor(num(src.graduateInterval !== undefined ? src.graduateInterval : src.graduate_interval, 1))),
-      easyInterval: Math.max(2, Math.floor(num(src.easyInterval !== undefined ? src.easyInterval : src.easy_interval, 4))),
+      graduateInterval: Math.max(1, Math.min(3650, Math.floor(num(src.graduateInterval !== undefined ? src.graduateInterval : src.graduate_interval, 1)))),
+      easyInterval: Math.max(2, Math.min(3650, Math.floor(num(src.easyInterval !== undefined ? src.easyInterval : src.easy_interval, 4)))),
       created: num(src.created, now())
     };
   }
@@ -113,7 +132,7 @@
 
   function normalizeRevlog(r) {
     var src = r && typeof r === 'object' ? r : {};
-    return {
+    var out = {
       id: num(src.id, 0),
       cardId: num(src.cardId !== undefined ? src.cardId : src.card_id, 0),
       ts: num(src.ts, now()),
@@ -122,6 +141,24 @@
       intervalAfter: num(src.intervalAfter !== undefined ? src.intervalAfter : src.interval_after, 0),
       elapsed: Math.max(0, Math.floor(num(src.elapsed, 0)))
     };
+    // 可选阶段标记：1=复习评分，0=新卡/学习步骤评分（旧备份没有该字段，导出鸿蒙时也不带）
+    if (src.phase === 0 || src.phase === 1) out.phase = src.phase;
+    return out;
+  }
+
+  function normalizeSettings(s) {
+    var src = s && typeof s === 'object' ? s : {};
+    var out = defaultSettings();
+    out.colorMode = ['system', 'light', 'dark'].indexOf(src.colorMode) >= 0 ? src.colorMode : 'system';
+    out.themeIndex = Number.isInteger(src.themeIndex) ? Math.max(0, Math.min(30, src.themeIndex)) : 0;
+    out.customHex = typeof src.customHex === 'string' ? src.customHex : '#F0605F';
+    out.dailyGoal = Math.max(5, Math.min(2000, Math.floor(num(src.dailyGoal, 50))));
+    out.defaultNewPerDay = Math.max(0, Math.min(9999, Math.floor(num(src.defaultNewPerDay, 20))));
+    out.defaultRevPerDay = Math.max(0, Math.min(9999, Math.floor(num(src.defaultRevPerDay, 200))));
+    out.newOrder = src.newOrder === 'random' ? 'random' : 'created';
+    out.limitMinutes = Math.max(5, Math.min(180, Math.floor(num(src.limitMinutes, 25))));
+    out.fontScale = src.fontScale === 'lg' ? 'lg' : 'std';
+    return out;
   }
 
   function normalizeState(raw) {
@@ -132,17 +169,19 @@
     var st = defaultState();
     st.decks = raw.decks.map(normalizeDeck).filter(function (d) { return d.id > 0; });
     if (st.decks.length === 0) st.decks.push(defaultDeck(1));
-    var ids = {};
-    st.decks.forEach(function (d) { ids[d.id] = true; });
     st.notes = raw.notes.map(normalizeNote).filter(function (n) { return n.id > 0; });
     st.cards = raw.cards.map(normalizeCard).filter(function (c) { return c.id > 0; });
     st.revlog = raw.revlog.map(normalizeRevlog).filter(function (r) { return r.id > 0; });
-    var s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-    st.settings = {
-      colorMode: ['system', 'light', 'dark'].indexOf(s.colorMode) >= 0 ? s.colorMode : 'system',
-      themeIndex: Number.isInteger(s.themeIndex) ? s.themeIndex : 0,
-      customHex: typeof s.customHex === 'string' ? s.customHex : '#F0605F'
-    };
+    st.settings = normalizeSettings(raw.settings);
+    var cardIds = {};
+    st.cards.forEach(function (c) { cardIds[c.id] = true; });
+    var seen = {};
+    st.marked = (Array.isArray(raw.marked) ? raw.marked : []).filter(function (id) {
+      id = Math.floor(num(id, 0));
+      if (!cardIds[id] || seen[id]) return false;
+      seen[id] = true;
+      return true;
+    });
     var max = function (arr) { var m = 0; for (var i = 0; i < arr.length; i++) { if (arr[i].id > m) m = arr[i].id; } return m; };
     var q = raw.seq && typeof raw.seq === 'object' ? raw.seq : {};
     st.seq = {
@@ -155,25 +194,36 @@
   }
 
   function load() {
+    lastLoadError = '';
+    var raw = null;
     try {
-      var raw = null;
       if (typeof localStorage !== 'undefined') raw = localStorage.getItem(KEY);
       if (raw === null) raw = memory;
       if (!raw) return defaultState();
       return normalizeState(JSON.parse(raw));
     } catch (e) {
+      var msg = e && e.message ? e.message : String(e);
+      lastLoadError = msg;
+      // 原始坏数据另存一份，避免后续保存直接把它覆盖掉
+      try {
+        if (raw && typeof localStorage !== 'undefined') localStorage.setItem(CORRUPT_KEY, raw);
+      } catch (e2) {}
       return defaultState();
     }
   }
 
   function save(state) {
+    lastSaveError = '';
     try {
       var text = JSON.stringify(state);
       if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, text);
       else memory = text;
+      return true;
     } catch (e) {
+      lastSaveError = (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : '未知错误');
       // 存储不可用（隐私模式/超配额）时仍保持内存状态可用
       try { memory = JSON.stringify(state); } catch (e2) {}
+      return false;
     }
   }
 
@@ -318,21 +368,167 @@
     state.notes = fresh.notes;
     state.cards = fresh.cards;
     state.revlog = fresh.revlog;
+    state.marked = [];
     state.seq = fresh.seq;
     return state;
   }
 
+  // ---------- 示例数据（本地演示 / 快速体验统计） ----------
+  var DEMO_DECKS = [
+    { name: 'SAT 高频词', parent: -1, newPerDay: 15, revPerDay: 100 },
+    { name: '易混词', parent: 0, newPerDay: 5, revPerDay: 40 },
+    { name: '英语语法', parent: -1, newPerDay: 10, revPerDay: 80 },
+    { name: '数学公式', parent: -1, newPerDay: 10, revPerDay: 80 }
+  ];
+  var DEMO_NOTES = [
+    [0, 'abandon', 'v. 放弃；抛弃；遗弃', '单词 核心'],
+    [0, 'ubiquitous', 'adj. 无处不在的；十分普遍的', '单词 核心'],
+    [0, 'pragmatic', 'adj. 务实的；讲求实际的', '单词 核心'],
+    [0, 'candid', 'adj. 坦率的；直言不讳的', '单词 核心'],
+    [0, 'resilient', 'adj. 有韧性的；能迅速恢复的', '单词 核心'],
+    [0, 'ambiguous', 'adj. 模棱两可的；含糊不清的', '单词 核心'],
+    [0, 'meticulous', 'adj. 一丝不苟的；极其仔细的', '单词 进阶'],
+    [0, 'obsolete', 'adj. 过时的；被淘汰的', '单词 进阶'],
+    [0, 'scrutinize', 'v. 仔细检查；详细审查', '单词 进阶'],
+    [0, 'alleviate', 'v. 缓解；减轻', '单词 进阶'],
+    [1, 'affect / effect', 'affect 是动词「影响」；effect 通常作名词「效果、影响」', '易混'],
+    [1, 'adapt / adopt', 'adapt 适应、改编；adopt 采纳、收养', '易混'],
+    [1, 'principle / principal', 'principle 原则；principal 校长、主要的', '易混'],
+    [1, 'complement / compliment', 'complement 补充、补足；compliment 赞美', '易混'],
+    [2, '虚拟语气（与现在事实相反）', 'if + 一般过去时，主句 would / could / should + 动词原形', '从句'],
+    [2, 'comma splice 是什么', '两个独立分句只用逗号连接而没有连词，属于连写句错误', '句子结构'],
+    [2, 'which 与 that 的用法区别', '限制性定语从句常用 that；非限制性定语从句用逗号隔开且只用 which', '从句'],
+    [2, 'each / every 作主语', 'each、every 作主语时谓语动词用单数', '主谓一致'],
+    [2, 'although 的用法', 'although / though / even though 引导让步状语从句，不能与 but 连用', '从句'],
+    [2, '非谓语动词作状语', '主语是动作发出者用 doing；主语是动作承受者用 done', '非谓语'],
+    [2, '从属连词与并列连词', 'because / although 是从属连词；and / but / so 是并列连词', '句子结构'],
+    [2, '过去完成时 had done', '表示「过去的过去」：在某个过去时间点之前已经完成的动作', '时态'],
+    [3, '一元二次方程求根公式', 'x = (-b ± √(b² − 4ac)) / 2a', '代数'],
+    [3, '圆的面积', 'S = πr²', '几何'],
+    [3, '三角形面积', 'S = ½ × 底 × 高', '几何'],
+    [3, '等差数列通项公式', 'aₙ = a₁ + (n − 1)d', '数列'],
+    [3, '球的体积', 'V = 4/3 · πr³', '几何'],
+    [3, '正弦定理', 'a / sin A = b / sin B = c / sin C', '三角'],
+    [3, '指数增长模型', 'y = a(1 + r)^t（r 为每期增长率）', '函数'],
+    [3, '判别式 Δ = b² − 4ac', 'Δ > 0 两不等实根；Δ = 0 两相等实根；Δ < 0 无实根', '代数']
+  ];
+
+  // 追加示例数据（4 个牌组、30 张卡片、近 21 天约 150 条复习记录），返回追加条数
+  function seedDemo(state) {
+    var S = root.FScheduler;
+    var t = S.today();
+    var nowTs = now();
+    var seed = 20261223;
+    function rnd() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    var deckIds = [];
+    DEMO_DECKS.forEach(function (dd, i) {
+      var d = normalizeDeck({
+        name: dd.name, parentId: dd.parent < 0 ? -1 : deckIds[dd.parent],
+        newPerDay: dd.newPerDay, revPerDay: dd.revPerDay, steps: [1, 10], graduateInterval: 1, easyInterval: 4,
+        created: nowTs - (DEMO_DECKS.length - i) * 60000
+      });
+      d.id = nextId(state, 'deck');
+      state.decks.push(d);
+      deckIds.push(d.id);
+    });
+
+    var intervals = [1, 2, 3, 4, 6, 8, 12, 18, 25, 40];
+    var cardIds = [];
+    DEMO_NOTES.forEach(function (row, i) {
+      var nid = nextId(state, 'note');
+      var cid = nextId(state, 'card');
+      var created = nowTs - (DEMO_NOTES.length - i) * 3600000 * 6;
+      var note = normalizeNote({
+        id: nid, deckId: deckIds[row[0]], front: row[1], back: row[2], tags: row[3], created: created, modified: created
+      });
+      note.id = nid;
+      state.notes.push(note);
+      var card = normalizeCard({ id: cid, noteId: nid, deckId: deckIds[row[0]], created: created });
+      card.id = cid;
+      var r = rnd();
+      if (r < 0.2) {
+        // 新卡
+        card.state = S.STATE_NEW;
+        card.firstDay = 0; card.lastDay = 0; card.dueTs = 0; card.dueDay = 0;
+      } else if (r < 0.32) {
+        // 学习中
+        card.state = S.STATE_LEARN;
+        card.step = 1;
+        card.firstDay = t;
+        card.lastDay = t;
+        card.dueTs = nowTs + Math.round((rnd() * 2 - 0.6) * 12 * 60000);
+      } else {
+        var iv = intervals[Math.floor(rnd() * intervals.length)];
+        card.state = S.STATE_REVIEW;
+        card.interval = iv;
+        card.ease = Math.round((2.25 + rnd() * 0.45) * 100) / 100;
+        card.lapses = rnd() < 0.5 ? Math.floor(rnd() * 3) : 0;
+        card.step = 0;
+        if (rnd() < 0.55) {
+          // 今天或已过期
+          card.lastDay = t - iv - Math.floor(rnd() * 4);
+          card.dueDay = card.lastDay + iv;
+        } else {
+          card.lastDay = t - Math.floor(rnd() * Math.max(1, iv - 1));
+          card.dueDay = card.lastDay + iv;
+        }
+        card.firstDay = Math.max(1, card.lastDay - iv - 1);
+        card.dueTs = 0;
+      }
+      state.cards.push(card);
+      cardIds.push(cid);
+    });
+    // 星标 3 张
+    for (var m = 0; m < 3 && m < cardIds.length; m++) {
+      var mid = cardIds[(m * 7) % cardIds.length];
+      if (state.marked.indexOf(mid) < 0) state.marked.push(mid);
+    }
+
+    // 近 21 天复习历史
+    var noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    var noonToday = noon.getTime();
+    var pool = state.cards.filter(function (c) { return c.state !== S.STATE_NEW; });
+    if (pool.length === 0) pool = state.cards;
+    var grades = [0, 0, 1, 1, 2, 2, 2, 2, 2, 3, 3];
+    var addedRev = 0;
+    for (var day = t - 20; day <= t; day++) {
+      var count = 5 + Math.floor(rnd() * 9);
+      for (var j = 0; j < count; j++) {
+        var c = pool[Math.floor(rnd() * pool.length)];
+        var g = grades[Math.floor(rnd() * grades.length)];
+        var ts = noonToday + (day - t) * 86400000 + Math.floor((rnd() * 5 - 2.5) * 3600000);
+        var baseIv = c.interval > 0 ? c.interval : 2;
+        var ia = g === 0 ? 1 : g === 1 ? Math.max(1, Math.round(baseIv * 0.8)) : g === 2 ? Math.max(1, Math.round(baseIv * 1.6)) : Math.max(2, Math.round(baseIv * 2.1));
+        state.revlog.push(normalizeRevlog({
+          id: nextId(state, 'revlog'), cardId: c.id, ts: ts, day: S.dayNum(ts), grade: g,
+          intervalAfter: ia, elapsed: 5 + Math.floor(rnd() * 22)
+        }));
+        addedRev++;
+      }
+    }
+    return { decks: deckIds.length, notes: DEMO_NOTES.length, cards: cardIds.length, revlog: addedRev };
+  }
+
   root.FDB = {
     KEY: KEY,
+    defaultDeck: defaultDeck,
+    defaultSettings: defaultSettings,
     defaultState: defaultState,
     parseSteps: parseSteps,
     normalizeState: normalizeState,
     load: load,
     save: save,
+    getSaveError: function () { return lastSaveError; },
+    getLoadError: function () { return lastLoadError; },
     nextId: nextId,
     exportBackup: exportBackup,
     importBackup: importBackup,
     exportNotesCsv: exportNotesCsv,
-    reset: reset
+    reset: reset,
+    seedDemo: seedDemo
   };
 })(typeof window !== 'undefined' ? window : globalThis);

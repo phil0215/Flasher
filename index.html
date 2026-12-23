@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F6F8">
+<meta name="description" content="星卡片（Flasher）网页版：本地优先的间隔重复记忆卡片，支持牌组、学习、统计与备份导入导出。">
 <title>星卡片 · Flasher</title>
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -36,7 +37,7 @@
         <span>设置</span>
       </button>
     </nav>
-    <div class="rail-foot">Flasher 1.0.0</div>
+    <div class="rail-foot">星卡片 v1.0.0</div>
   </aside>
 
   <main class="main">
@@ -46,7 +47,7 @@
         <button class="btn btn-primary btn-sm" id="topAddBtn" type="button" data-action="top-add">＋ 新建卡片</button>
       </div>
     </header>
-    <section id="view" class="view" aria-live="polite"></section>
+    <section id="view" class="view"></section>
   </main>
 
   <nav class="tabbar" aria-label="底部导航">
@@ -70,7 +71,7 @@
 </div>
 
 <div id="modalRoot"></div>
-<div id="toastRoot" class="toast-root"></div>
+<div id="toastRoot" class="toast-root" role="status" aria-live="polite"></div>
 
 <script src="assets/scheduler.js"></script>
 <script src="assets/db.js"></script>

@@ -68,7 +68,7 @@
     toastRoot.appendChild(el);
     setTimeout(function () {
       if (el.parentNode) el.parentNode.removeChild(el);
-    }, 2000);
+    }, 2400);
   }
 
   // ---------- 主题 ----------
@@ -98,6 +98,45 @@
       ca[2] + (cb[2] - ca[2]) * ratio
     ]);
   }
+  function srgbLin(v) {
+    v = v / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }
+  function luminance(hex) {
+    var c = rgbOf(hex);
+    return 0.2126 * srgbLin(c[0]) + 0.7152 * srgbLin(c[1]) + 0.0722 * srgbLin(c[2]);
+  }
+  function contrastRatio(a, b) {
+    var la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  // 背景色上选一个对比度更高的文字色，避免浅色主题“白字配浅底”
+  function pickOnColor(bg) {
+    return contrastRatio(bg, '#FFFFFF') >= contrastRatio(bg, '#18202B') ? '#FFFFFF' : '#18202B';
+  }
+  // 主按钮底色：若主题色配白/深字都不到 4.5:1，就把底色往文字反方向微调到达标
+  function pickButtonBg(base) {
+    var on = pickOnColor(base);
+    if (contrastRatio(base, on) >= 4.5) return base;
+    var target = on === '#FFFFFF' ? '#000000' : '#FFFFFF';
+    var best = base;
+    for (var i = 1; i <= 25; i++) {
+      best = mixHex(base, target, i * 0.04);
+      if (contrastRatio(best, on) >= 4.5) return best;
+    }
+    return best;
+  }
+  // 把主题色当作文字色时，保证对页面底色至少 4.5:1，不够就往黑/白方向调
+  function readableInk(base, bgHex) {
+    if (contrastRatio(base, bgHex) >= 4.5) return base;
+    var target = luminance(bgHex) > 0.4 ? '#000000' : '#FFFFFF';
+    var best = base;
+    for (var i = 1; i <= 20; i++) {
+      best = mixHex(base, target, i * 0.05);
+      if (contrastRatio(best, bgHex) >= 4.5) return best;
+    }
+    return best;
+  }
   function systemDark() {
     try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
   }
@@ -112,12 +151,19 @@
     var preset = (st.themeIndex >= 0 && st.themeIndex < THEMES.length) ? THEMES[st.themeIndex] : null;
     var base = preset ? preset.color : (tryNormalizeHex(st.customHex) || '#F0605F');
     var rgb = rgbOf(base);
+    var end = preset ? preset.end : mixHex(base, '#FFFFFF', 0.25);
+    var ink = readableInk(base, dark ? '#17171A' : '#F5F6F8');
+    var btnBg = pickButtonBg(base);
+    var btnEnd = pickButtonBg(end);
     document.documentElement.style.setProperty('--primary', base);
     document.documentElement.style.setProperty('--primary-rgb', rgb.join(','));
-    var end = preset ? preset.end : mixHex(base, '#FFFFFF', 0.25);
+    document.documentElement.style.setProperty('--primary-ink', ink);
+    document.documentElement.style.setProperty('--primary-ink-rgb', rgbOf(ink).join(','));
     document.documentElement.style.setProperty('--primary-end', end);
-    var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-    document.documentElement.style.setProperty('--on-primary', lum > 0.72 ? '#18202B' : '#FFFFFF');
+    document.documentElement.style.setProperty('--primary-btn', btnBg);
+    document.documentElement.style.setProperty('--primary-btn-end', btnEnd);
+    document.documentElement.style.setProperty('--on-primary', pickOnColor(btnBg));
+    document.documentElement.style.setProperty('--on-primary-end', pickOnColor(btnEnd));
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#000000' : '#F5F6F8');
   }
@@ -188,7 +234,10 @@
     else if (UI.tab === 'stats') html = renderStats();
     else if (UI.tab === 'settings') html = renderSettings();
     else if (UI.tab === 'study') html = renderStudy();
-    viewEl.innerHTML = html;
+    var warn = Store.storageWarning
+      ? '<div class="warn-banner" role="alert">⚠ ' + esc(Store.storageWarning) + '</div>'
+      : '';
+    viewEl.innerHTML = warn + html;
   }
 
   function switchTab(tab) {
@@ -214,6 +263,14 @@
       }
     });
 
+    var nowD = new Date();
+    var daysInMonth = new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0).getDate();
+    var emptyHint = '';
+    if (totals.due === 0) {
+      if (s.state.notes.length === 0) emptyHint = '还没有卡片：点右上角「新建卡片」，或点牌组里的「加卡」开始。';
+      else if (s.totalCards === 0) emptyHint = '所有卡片都已暂停，去「卡片」里恢复后再学习。';
+      else emptyHint = '今天到期的卡片都学完了，休息一下。';
+    }
     var html = '';
     html += '<section class="card hero">' +
       '<div class="hero-info">' +
@@ -227,14 +284,14 @@
       '</div>' +
       '<div class="hero-actions">' +
         '<button class="btn btn-primary btn-lg" type="button" data-action="study-all"' + (totals.due === 0 ? ' disabled' : '') + '>开始学习</button>' +
-        (totals.due === 0 ? '<div class="hero-done">今日任务已完成，可以加几张新卡</div>' : '') +
+        (emptyHint ? '<div class="hero-done">' + esc(emptyHint) + '</div>' : '') +
       '</div>' +
     '</section>';
 
     html += '<div class="stat-grid">' +
       statCell(s.streak + ' 天', '连续打卡') +
-      statCell(s.todayRevDone, '今日已复习') +
-      statCell(s.monthCheckDays + ' 天', '本月打卡') +
+      statCell(s.todayRevDone, '今日已学') +
+      statCell(s.monthCheckDays + '/' + daysInMonth + ' 天', '本月打卡') +
       statCell(s.totalCards, '卡片总数') +
     '</div>';
 
@@ -250,7 +307,7 @@
         var d = r.deck;
         var vm = s.getVM(d.id) || { due: 0, dueNew: 0, dueRev: 0, dueLearn: 0, total: 0 };
         var canDelete = s.state.decks.length > 1;
-        html += '<div class="card deck-row" style="margin-left:' + (r.depth * 22) + 'px">' +
+        html += '<div class="card deck-row" style="--depth:' + r.depth + '">' +
           '<div class="deck-main">' +
             '<div class="deck-name">' + esc(d.name) + '</div>' +
             '<div class="deck-meta">待学 ' + vm.due + ' · 新卡 ' + vm.dueNew + ' / 复习 ' + vm.dueRev + ' / 学习中 ' + vm.dueLearn + ' · 共 ' + vm.total + ' 张</div>' +
@@ -276,7 +333,7 @@
   function filteredCards() {
     var s = Store;
     var f = UI.cardFilter;
-    var q = f.q.trim().toLowerCase();
+    var q = f.q.trim().toLowerCase().replace(/#/g, '');
     var idset = null;
     if (f.deckId > 0 && s.getDeck(f.deckId)) {
       idset = {};
@@ -311,15 +368,18 @@
 
   function renderCardListInner() {
     var list = filteredCards();
+    var f = UI.cardFilter;
+    var hasFilter = !!(f.q.trim() || f.deckId > 0 || f.state !== 'all');
     if (list.length === 0) {
       var hasAny = Store.state.cards.length > 0;
-      return '<div class="card empty">' + (hasAny
-        ? '<b>没有符合条件的卡片</b>换个关键词或筛选条件试试'
+      return '<div class="card empty">' + (hasAny && hasFilter
+        ? '<b>没有符合条件的卡片</b>换个关键词或筛选条件试试' +
+          '<div><button class="btn btn-ghost btn-sm" type="button" data-action="clear-card-filters">清除筛选条件</button></div>'
         : '<b>还没有卡片</b>点击右上角「新建卡片」，或回到首页在牌组里加卡') + '</div>';
     }
     var deckName = {};
     Store.state.decks.forEach(function (d) { deckName[d.id] = d.name; });
-    var html = '<div class="card-list">';
+    var html = '<div class="list-count">共 ' + list.length + ' 张' + (hasFilter ? '（已筛选）' : '') + '</div><div class="card-list">';
     list.forEach(function (item) {
       var n = item.note, c = item.card;
       var badgeCls = c.suspended === 1 ? 'susp' : c.state === S.STATE_NEW ? 'new' : (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) ? 'learn' : 'review';
@@ -365,7 +425,12 @@
   function renderStats() {
     var s = Store;
     var hm = s.heatmap(182);
-    var cells = hm.map(function (d) {
+    // 热力图按“列 = 周（周一到周日）”对齐：先在最前面补空位，不能直接把 182 天硬塞进 7 行
+    var firstUtcDow = new Date(hm[0].day * 86400000).getUTCDay(); // 0=周日
+    var pad = (firstUtcDow + 6) % 7; // 周一=0
+    var cells = '';
+    for (var p = 0; p < pad; p++) cells += '<i class="hm-cell hm-pad" aria-hidden="true"></i>';
+    cells += hm.map(function (d) {
       var c = d.count;
       var lv = c === 0 ? 0 : c <= 2 ? 1 : c <= 5 ? 2 : c <= 10 ? 3 : 4;
       return '<i class="hm-cell' + (lv ? ' l' + lv : '') + '" title="' + dateFromDay(d.day) + '：' + c + ' 次"></i>';
@@ -377,12 +442,12 @@
     var bars = fc.map(function (v, i) {
       var h = v > 0 ? Math.max(6, Math.round(v / maxF * 100)) : 2;
       var label = i === 0 ? '今天' : i + ' 天后';
-      return '<div class="bar' + (i === 0 ? ' today' : '') + '" style="height:' + h + '%" title="' + label + '：' + v + ' 张"></div>';
+      return '<div class="bar' + (i === 0 ? ' today' : '') + '" style="height:' + h + '%" title="' + label + '：' + v + ' 张" aria-label="' + label + '：' + v + ' 张"></div>';
     }).join('');
 
     var gc = s.gradeCounts(30);
     var gcTotal = gc[0] + gc[1] + gc[2] + gc[3];
-    var gradeColors = ['#E5484D', '#F08A24', 'var(--primary)', 'var(--primary-end)'];
+    var gradeColors = ['var(--grade-again-bg)', 'var(--grade-hard-bg)', 'var(--primary)', 'var(--primary-end)'];
     var gradeRows = S.GRADE_NAMES.map(function (name, i) {
       var pct = gcTotal ? Math.round(gc[i] / gcTotal * 100) : 0;
       return '<div class="dist-row"><span class="dist-label">' + name + '</span>' +
@@ -396,11 +461,12 @@
     var ibRows = ibLabels.map(function (label, i) {
       var pct = ibTotal ? Math.round(ib[i] / ibTotal * 100) : 0;
       return '<div class="dist-row"><span class="dist-label">' + label + '</span>' +
-        '<div class="dist-track"><i style="width:' + pct + '%;background:rgba(var(--primary-rgb),.65)"></i></div>' +
+        '<div class="dist-track"><i style="width:' + pct + '%;background:rgba(var(--primary-ink-rgb),.7)"></i></div>' +
         '<span class="dist-val">' + ib[i] + ' 次</span></div>';
     }).join('');
 
     var sc = s.cardStateCounts();
+    var pillTotal = sc.newCount + sc.learnCount + sc.relearnCount + sc.young + sc.mature + sc.suspended;
     var pills = [
       ['新卡', sc.newCount], ['学习中', sc.learnCount], ['重学', sc.relearnCount],
       ['欠熟练', sc.young], ['已熟练', sc.mature], ['已暂停', sc.suspended]
@@ -410,27 +476,31 @@
 
     var html = '';
     html += '<div class="stats-grid">' +
-      statCell(s.todayRevDone, '今日已复习') +
+      statCell(s.todayRevDone, '今日已学') +
       statCell(s.streak + ' 天', '连续打卡') +
-      statCell(Math.round(s.retention * 100) + '%', '近30天保持率') +
+      statCell(s.retention < 0 ? '—' : Math.round(s.retention * 100) + '%', '近30天保持率') +
       statCell(s.totalCards, '卡片总数') +
     '</div>';
 
     html += '<div class="card panel"><h3>复习热力图<small>近 26 周 · 共 ' + hm.reduce(function (a, b) { return a + b.count; }, 0) + ' 次</small></h3>' +
-      '<div class="heatmap">' + cells + '</div>' +
+      '<div class="heatmap-wrap">' +
+        '<div class="hm-days" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>' +
+        '<div class="heatmap">' + cells + '</div>' +
+      '</div>' +
       '<div class="heat-legend"><span>少</span><i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>多</span></div>' +
     '</div>';
 
     html += '<div class="card panel"><h3>未来 30 天到期预测<small>共 ' + fcSum + ' 张</small></h3>' +
       '<div class="forecast">' + bars + '</div>' +
       '<div class="forecast-axis"><span>今天</span><span>15 天后</span><span>30 天后</span></div>' +
+      '<p class="panel-note">仅统计已进入复习阶段的卡片，不含新卡与学习中。</p>' +
     '</div>';
 
     html += '<div class="card panel"><h3>评分分布<small>近 30 天 · ' + gcTotal + ' 次</small></h3>' + gradeRows + '</div>';
 
     html += '<div class="card panel"><h3>间隔分布<small>复习后间隔 · ' + ibTotal + ' 次</small></h3>' + ibRows + '</div>';
 
-    html += '<div class="card panel"><h3>卡片状态<small>共 ' + s.totalCards + ' 张（不含暂停）</small></h3>' +
+    html += '<div class="card panel"><h3>卡片状态<small>共 ' + pillTotal + ' 张（含暂停）</small></h3>' +
       '<div class="state-pills">' + pills + '</div></div>';
 
     return html;
@@ -446,18 +516,34 @@
     }).join('');
     var isCustom = !(st.themeIndex >= 0 && st.themeIndex < THEMES.length);
     var currentName = isCustom ? ('自定义 ' + (tryNormalizeHex(st.customHex) || '#F0605F')) : (THEMES[st.themeIndex].name + ' · ' + THEMES[st.themeIndex].group);
-    var swatches = THEMES.map(function (t, i) {
-      return '<button class="swatch' + (!isCustom && st.themeIndex === i ? ' selected' : '') + '" type="button" data-action="pick-theme" data-index="' + i + '" title="' + esc(t.name) + '（' + esc(t.group) + '）" style="background:' + t.color + '"></button>';
+    var currentHex = isCustom ? (tryNormalizeHex(st.customHex) || '#F0605F') : THEMES[st.themeIndex].color;
+    var groupOrder = [];
+    var groupMap = {};
+    THEMES.forEach(function (t, i) {
+      if (!groupMap[t.group]) { groupMap[t.group] = { name: t.group, items: [] }; groupOrder.push(groupMap[t.group]); }
+      groupMap[t.group].items.push({ t: t, i: i });
+    });
+    var swatches = groupOrder.map(function (g) {
+      return '<div class="swatch-group"><div class="swatch-group-name">' + esc(g.name) + '</div><div class="swatch-row">' +
+        g.items.map(function (x) {
+          var sel = !isCustom && st.themeIndex === x.i;
+          return '<button class="swatch' + (sel ? ' selected' : '') + '" type="button" data-action="pick-theme" data-index="' + x.i + '"' +
+            ' aria-label="' + esc(x.t.name) + '（' + esc(x.t.group) + '）" aria-pressed="' + (sel ? 'true' : 'false') + '"' +
+            ' title="' + esc(x.t.name) + '" style="background:linear-gradient(135deg,' + x.t.color + ',' + x.t.end + ')"></button>';
+        }).join('') + '</div></div>';
     }).join('');
 
     var html = '';
     html += '<div class="card set-card">' +
       '<h3>外观</h3>' +
       '<div class="set-row"><div><b>深浅模式</b><p>跟随系统时随设备自动切换</p></div><div class="seg">' + seg + '</div></div>' +
-      '<div class="set-block"><b>主题色</b><p>当前：' + esc(currentName) + '（共 30 个预设，与鸿蒙端一致）</p>' +
-        '<div class="swatch-grid">' + swatches + '</div>' +
-        '<div class="custom-hex"><input id="customHexInput" class="input" maxlength="7" placeholder="#F0605F" value="' + esc(isCustom ? (tryNormalizeHex(st.customHex) || '#F0605F') : '#F0605F') + '" autocomplete="off" spellcheck="false">' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-action="apply-custom-hex">应用自定义颜色</button></div>' +
+      '<div class="set-block"><b>主题色</b><p>当前：' + esc(currentName) + '（共 30 个预设）</p>' +
+        '<div class="swatch-groups">' + swatches + '</div>' +
+        '<div class="custom-hex">' +
+          '<input type="color" id="customColorPicker" class="color-picker" aria-label="选择自定义主题色" value="' + currentHex.toLowerCase() + '">' +
+          '<input id="customHexInput" class="input" maxlength="7" placeholder="#F0605F" value="' + esc(currentHex) + '" autocomplete="off" spellcheck="false" aria-label="自定义颜色的十六进制值">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="apply-custom-hex">应用自定义颜色</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -513,6 +599,10 @@
     window.scrollTo(0, 0);
   }
 
+  function isLearningCard(c) {
+    return c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN;
+  }
+
   function advanceStudy(st) {
     st.idx++;
     st.flipped = false;
@@ -543,12 +633,12 @@
     var res = Store.gradeCard(card, g, deck, elapsed, false);
     st.reviewed++;
     if (g === S.G_AGAIN) st.againCount++;
-    var undo = { snapshot: res.snapshot, revlogId: res.revlogId, grade: g, inserted: false, insertAt: -1 };
-    if (card.state === S.STATE_LEARN || card.state === S.STATE_RELEARN) {
+    var undo = { snapshot: res.snapshot, revlogId: res.revlogId, grade: g, insertedCardId: 0 };
+    if (isLearningCard(card)) {
+      // “几步后再见”：插到 4 张之后；但真正展示前会检查 dueTs，没到时间不会被提前抽到
       var insertAt = Math.min(st.idx + 4, st.queue.length);
       st.queue.splice(insertAt, 0, card.id);
-      undo.inserted = true;
-      undo.insertAt = insertAt;
+      undo.insertedCardId = card.id;
     }
     st.undo = undo;
     advanceStudy(st);
@@ -560,7 +650,11 @@
     var st = UI.study;
     if (!st || !st.undo) return;
     var u = st.undo;
-    if (u.inserted && u.insertAt >= 0 && u.insertAt < st.queue.length) st.queue.splice(u.insertAt, 1);
+    if (u.insertedCardId) {
+      // 用卡片 id 找插入的那一份：渲染时可能把没到期的学习卡挪到队尾，不能再用固定下标
+      var pos = st.queue.lastIndexOf(u.insertedCardId);
+      if (pos >= 0) st.queue.splice(pos, 1);
+    }
     Store.undoGrade(u.snapshot, u.revlogId);
     if (st.idx > 0) st.idx--;
     st.reviewed = Math.max(0, st.reviewed - 1);
@@ -577,19 +671,37 @@
 
   function renderSummary(st) {
     var elapsed = Math.max(0, Math.round((Date.now() - st.startAt) / 1000));
+    var pending = [];
+    var seen = {};
+    var nextDue = 0;
+    for (var i = st.idx; i < st.queue.length; i++) {
+      var pc = Store.getCard(st.queue[i]);
+      if (!pc || seen[pc.id] || !isLearningCard(pc)) continue;
+      seen[pc.id] = true;
+      pending.push(pc);
+      if (!nextDue || pc.dueTs < nextDue) nextDue = pc.dueTs;
+    }
+    var pendingNote = '';
+    if (pending.length > 0) {
+      var waitMs = nextDue - Date.now();
+      var waitTxt = waitMs <= 0 ? '现在' : ('约 ' + S.fmtMinutes(Math.max(1, Math.round(waitMs / 60000))) + '后');
+      pendingNote = '<p class="summary-note">还有 ' + pending.length + ' 张学习中的卡片没到时间，最早' + waitTxt + '再来学。</p>';
+    }
+    var canAgain = Store.buildQueue(st.deckId, false).length > 0;
     return '<div class="card summary">' +
-      '<div class="big" style="color:var(--primary)">✓</div>' +
+      '<div class="big" style="color:var(--primary-ink)">✓</div>' +
       '<h2>本轮学习完成</h2>' +
       '<p>' + esc(st.deckName) + '</p>' +
       '<div class="summary-stats">' +
-        '<div class="summary-stat"><b>' + st.reviewed + '</b><span>复习张数</span></div>' +
+        '<div class="summary-stat"><b>' + st.reviewed + '</b><span>已学张数</span></div>' +
         '<div class="summary-stat"><b>' + st.againCount + '</b><span>重来次数</span></div>' +
         '<div class="summary-stat"><b>' + fmtDuration(elapsed) + '</b><span>用时</span></div>' +
         '<div class="summary-stat"><b>' + st.initialCount + '</b><span>初始数量</span></div>' +
       '</div>' +
+      pendingNote +
       '<div class="summary-actions">' +
         (st.undo ? '<button class="btn btn-ghost" type="button" data-action="study-undo">撤销上次</button>' : '') +
-        '<button class="btn btn-primary" type="button" data-action="study-again" data-deck="' + st.deckId + '">再学一轮</button>' +
+        '<button class="btn btn-primary" type="button" data-action="study-again" data-deck="' + st.deckId + '"' + (canAgain ? '' : ' disabled title="当前没有待学卡片"') + '>再学一轮</button>' +
         '<button class="btn btn-ghost" type="button" data-action="study-back">返回首页</button>' +
       '</div>' +
     '</div>';
@@ -598,21 +710,43 @@
   function renderStudy() {
     var st = UI.study;
     if (!st) return '';
+    if (!st.finished) {
+      var now = Date.now();
+      var guard = 0;
+      while (st.idx < st.queue.length && guard++ <= st.queue.length) {
+        var c0 = Store.getCard(st.queue[st.idx]);
+        if (!c0 || !Store.getNote(c0.noteId)) { st.idx++; continue; }
+        if (isLearningCard(c0) && c0.dueTs > now) {
+          // 学习步骤还没到时间：先看看后面有没有能学的卡片，有就把它挪到队尾等会儿
+          var readyIdx = -1;
+          for (var j = st.idx + 1; j < st.queue.length; j++) {
+            var cj = Store.getCard(st.queue[j]);
+            if (!cj) continue;
+            if (!isLearningCard(cj) || cj.dueTs <= now) { readyIdx = j; break; }
+          }
+          if (readyIdx >= 0) {
+            var moved = st.queue.splice(st.idx, 1)[0];
+            st.queue.push(moved);
+            continue;
+          }
+          // 后面没有能学的了：本轮到此为止，不把没到时间的卡片硬塞回给用户
+          st.finished = true;
+          break;
+        }
+        break;
+      }
+      if (st.idx >= st.queue.length) st.finished = true;
+    }
     if (st.finished) return '<div class="study-wrap">' + renderSummary(st) + '</div>';
     var card = Store.getCard(st.queue[st.idx]);
-    if (!card) {
-      advanceStudy(st);
-      if (st.finished) return '<div class="study-wrap">' + renderSummary(st) + '</div>';
-      return '<div class="study-wrap"><div class="card empty"><b>卡片已不存在</b>返回首页重新开始学习</div></div>';
-    }
-    var note = Store.getNote(card.noteId);
-    if (!note) {
-      advanceStudy(st);
-      if (st.finished) return '<div class="study-wrap">' + renderSummary(st) + '</div>';
-      return '<div class="study-wrap"><div class="card empty"><b>笔记已不存在</b>返回首页重新开始学习</div></div>';
+    var note = card ? Store.getNote(card.noteId) : null;
+    if (!card || !note) {
+      st.finished = true;
+      return '<div class="study-wrap">' + renderSummary(st) + '</div>';
     }
     var deck = studyDeck(st, card);
     var total = st.queue.length;
+    var remain = Math.max(0, total - st.idx);
     var pct = total > 0 ? Math.round(st.idx / total * 100) : 0;
     var tags = (note.tags || '').split(/\s+/).filter(Boolean).map(function (t) {
       return '<span class="chip">#' + esc(t) + '</span>';
@@ -621,12 +755,12 @@
     var html = '<div class="study-wrap">';
     html += '<div class="study-top">' +
       '<button class="btn btn-ghost btn-sm" type="button" data-action="study-back">← 返回</button>' +
-      '<div class="study-title">' + esc(st.deckName) + ' · 第 ' + (st.idx + 1) + ' / ' + total + ' 张</div>' +
+      '<div class="study-title">' + esc(st.deckName) + ' · 已完成 ' + st.reviewed + ' 张 · 剩 ' + remain + ' 张</div>' +
       '<div class="study-top-actions">' + (st.undo ? '<button class="btn btn-ghost btn-sm" type="button" data-action="study-undo">撤销</button>' : '<span></span>') + '</div>' +
     '</div>';
-    html += '<div class="progress"><i style="width:' + pct + '%"></i></div>';
+    html += '<div class="progress" role="progressbar" aria-label="本轮学习进度" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + st.idx + '"><i style="width:' + pct + '%"></i></div>';
 
-    html += '<article class="card flash-card" data-action="study-flip" role="button" tabindex="0" aria-label="点击翻面">' +
+    html += '<article class="card flash-card" data-action="study-flip" role="button" tabindex="0" aria-label="' + (st.flipped ? '卡片背面' : '点击翻面') + '">' +
       '<div class="flash-side-label">正面</div>' +
       '<div class="flash-text">' + nl2br(note.front || '（空白正面）') + '</div>';
     if (st.flipped) {
@@ -647,7 +781,8 @@
       html += '</div>';
       html += '<div class="flash-hint">键盘：空格翻面 · 1–4 评分 · Z 撤销 · Esc 退出</div>';
     } else {
-      html += '<div class="flash-hint">点击卡片或按空格翻面</div>';
+      html += '<button class="btn btn-primary btn-lg reveal-btn" type="button" data-action="study-flip">显示答案</button>';
+      html += '<div class="flash-hint">也可以点击卡片或按空格翻面</div>';
     }
     html += '</div>';
     return html;
@@ -655,7 +790,8 @@
 
   // ---------- 弹窗 ----------
   function openModal(html) {
-    modalRoot.innerHTML = '<div class="modal-mask" data-modal-mask><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>';
+    UI.prevFocus = document.activeElement;
+    modalRoot.innerHTML = '<div class="modal-mask" data-modal-mask><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">' + html + '</div></div>';
     var first = modalRoot.querySelector('input:not([type="hidden"]), textarea, select');
     if (first) {
       setTimeout(function () {
@@ -667,11 +803,30 @@
   function closeModal() {
     modalRoot.innerHTML = '';
     UI.modal = null;
+    var pf = UI.prevFocus;
+    UI.prevFocus = null;
+    if (pf && pf.focus && document.contains(pf)) {
+      try { pf.focus(); } catch (e) {}
+    }
+  }
+
+  function trapModalFocus(e) {
+    var modal = modalRoot.querySelector('.modal');
+    if (!modal) return;
+    var nodes = $$('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)', modal);
+    if (nodes.length === 0) return;
+    var first = nodes[0], last = nodes[nodes.length - 1];
+    var active = document.activeElement;
+    if (e.shiftKey) {
+      if (active === first || !modal.contains(active)) { e.preventDefault(); last.focus(); }
+    } else if (active === last || !modal.contains(active)) {
+      e.preventDefault(); first.focus();
+    }
   }
 
   function openConfirm(title, messageHtml, okLabel, onOk) {
     UI.modal = { type: 'confirm', onOk: onOk };
-    openModal('<h3>' + esc(title) + '</h3>' +
+    openModal('<h3 id="modalTitle">' + esc(title) + '</h3>' +
       '<p class="modal-note" style="font-size:13px;color:var(--text-2);line-height:1.65">' + messageHtml + '</p>' +
       '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>取消</button>' +
       '<button class="btn btn-danger" type="button" data-modal-ok>' + esc(okLabel) + '</button></div>');
@@ -689,7 +844,7 @@
       Store.descendants(deck.id).forEach(function (id) { exclude[id] = true; });
     }
     var parentOpts = '<option value="-1"' + (d.parentId <= 0 ? ' selected' : '') + '>无（顶层牌组）</option>' + deckOptionList(d.parentId, exclude);
-    openModal('<h3>' + (isEdit ? '牌组选项' : '新建牌组') + '</h3>' +
+    openModal('<h3 id="modalTitle">' + (isEdit ? '牌组选项' : '新建牌组') + '</h3>' +
       '<form id="deckForm">' +
         '<div class="form-row"><label>名称</label><input class="input" name="name" maxlength="40" required value="' + esc(d.name) + '" placeholder="例如：SAT 词汇"></div>' +
         '<div class="form-row"><label>父牌组</label><select class="select" name="parentId">' + parentOpts + '</select></div>' +
@@ -714,7 +869,7 @@
     var n = note || { front: '', back: '', tags: '', deckId: deckId };
     if (!isEdit && (!n.deckId || !Store.getDeck(n.deckId))) n.deckId = defaultDeckForNew();
     UI.modal = { type: 'note', noteId: isEdit ? note.id : 0 };
-    openModal('<h3>' + (isEdit ? '编辑卡片' : '新建卡片') + '</h3>' +
+    openModal('<h3 id="modalTitle">' + (isEdit ? '编辑卡片' : '新建卡片') + '</h3>' +
       '<form id="noteForm">' +
         '<div class="form-row"><label>牌组</label><select class="select" name="deckId">' + deckOptionList(n.deckId, null) + '</select></div>' +
         '<div class="form-row"><label>正面（问题 / 提示）</label><textarea class="textarea" name="front" rows="4" placeholder="要记住的问题">' + esc(n.front) + '</textarea></div>' +
@@ -782,9 +937,11 @@
       try {
         var data = JSON.parse(String(reader.result || ''));
         var stat = DB.importBackup(Store.state, data);
-        Store.persist();
+        var saved = Store.persist();
         applyTheme();
-        toast('已导入：' + stat.decks + ' 个牌组、' + stat.cards + ' 张卡片、' + stat.revlog + ' 条复习记录');
+        toast(saved
+          ? ('已导入：' + stat.decks + ' 个牌组、' + stat.cards + ' 张卡片、' + stat.revlog + ' 条复习记录')
+          : '已导入当前页面，但写入本机失败，请立即导出备份');
         render();
       } catch (err) {
         toast('导入失败：' + (err && err.message ? err.message : '文件格式不正确'));
@@ -846,6 +1003,11 @@
       return;
     }
     if (a === 'study-back') { UI.study = null; UI.tab = 'home'; render(); window.scrollTo(0, 0); return; }
+    if (a === 'clear-card-filters') {
+      UI.cardFilter = { q: '', deckId: 0, state: 'all' };
+      render();
+      return;
+    }
     if (a === 'study-flip') { flipCard(); return; }
     if (a === 'study-grade') { gradeStudy(parseInt(el.getAttribute('data-grade'), 10)); return; }
     if (a === 'study-undo') { undoStudy(); return; }
@@ -917,6 +1079,11 @@
   }
 
   function onViewInput(e) {
+    if (e.target && e.target.id === 'customColorPicker') {
+      var hexInput = $('#customHexInput');
+      if (hexInput) hexInput.value = String(e.target.value || '').toUpperCase();
+      return;
+    }
     if (e.target && e.target.id === 'cardSearch') {
       UI.cardFilter.q = e.target.value;
       var wrap = $('#cardListWrap');
@@ -964,7 +1131,8 @@
 
   function onKeydown(e) {
     if (UI.modal) {
-      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Escape') { closeModal(); return; }
+      if (e.key === 'Tab') { trapModalFocus(e); return; }
       return;
     }
     if (UI.tab !== 'study' || !UI.study) return;

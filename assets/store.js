@@ -13,60 +13,102 @@
     return arr;
   }
 
+  // 一条评分记录是否算“复习”（评分前卡片处于复习阶段）。
+  // 新记录用 phase 精确标记；旧备份没有 phase 时按 intervalAfter>0 兜底。
+  function isReviewLog(r) {
+    if (r.phase === 0) return false;
+    if (r.phase === 1) return true;
+    return r.intervalAfter > 0;
+  }
+
   var Store = {
     state: null,
     decksVM: [],
     todayDue: 0,
     totalCards: 0,
-    retention: 0,
+    retention: -1,
     todayRevDone: 0,
     yesterdayRevDone: 0,
     streak: 0,
     monthRevCounts: [],
     monthCheckDays: 0,
+    storageWarning: '',
 
     init: function () {
       this.state = DB.load();
+      this.storageWarning = '';
+      var loadErr = typeof DB.getLoadError === 'function' ? DB.getLoadError() : '';
+      if (loadErr) {
+        this.storageWarning = '读取本机数据失败：' + loadErr + '。当前显示的是空白数据，原始数据已尽量另存；请先在「设置」里导出/检查备份，再继续保存新内容。';
+      }
       this.refresh();
     },
 
     persist: function () {
-      DB.save(this.state);
+      var ok = DB.save(this.state);
+      var err = typeof DB.getSaveError === 'function' ? DB.getSaveError() : '';
+      this.storageWarning = ok ? '' : ('本机存储写入失败（' + (err || '浏览器存储不可用') + '）：本次修改只保留在当前页面，关闭页面就会丢失，请立即到「设置」里导出备份。');
       this.refresh();
+      return ok;
     },
 
-    // 重新计算牌组统计与仪表盘数据（与鸿蒙端 Store.refresh 同口径）
+    // 重新计算牌组统计与仪表盘数据
     refresh: function () {
       var state = this.state;
       var decks = state.decks;
       var t = S.today();
       var now = Date.now();
       var vmById = {};
+      var raw = {};
       var vms = decks.map(function (d) {
         var vm = { deck: d, due: 0, dueLearn: 0, dueRev: 0, dueNew: 0, total: 0 };
         vmById[d.id] = vm;
+        raw[d.id] = { newCount: 0, learn: 0, rev: 0, total: 0 };
         return vm;
       });
 
-      var introducedToday = {};
+      var cardDeck = {};
       state.cards.forEach(function (c) {
-        var vm = vmById[c.deckId];
-        if (!vm || c.suspended === 1) return;
-        if (c.firstDay === t) introducedToday[c.deckId] = (introducedToday[c.deckId] || 0) + 1;
-        vm.total += 1;
+        cardDeck[c.id] = c.deckId;
+        if (c.suspended === 1) return;
+        var r = raw[c.deckId];
+        if (!r) return;
+        r.total += 1;
         if (c.state === S.STATE_NEW) {
-          vm.dueNew += 1;
+          r.newCount += 1;
         } else if (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) {
-          if (c.dueTs <= now) vm.dueLearn += 1;
+          if (c.dueTs <= now) r.learn += 1;
         } else if (c.state === S.STATE_REVIEW) {
-          if (c.dueDay <= t) vm.dueRev += 1;
+          if (c.dueDay <= t) r.rev += 1;
         }
       });
 
+      // 今日已引入的新卡（按卡片所在牌组）与今日已完成的“复习”次数
+      var introducedToday = {};
+      state.cards.forEach(function (c) {
+        if (c.suspended === 1) return;
+        if (c.firstDay === t && raw[c.deckId]) {
+          introducedToday[c.deckId] = (introducedToday[c.deckId] || 0) + 1;
+        }
+      });
+      var reviewToday = {};
+      state.revlog.forEach(function (r) {
+        if (r.day !== t || !isReviewLog(r)) return;
+        var d = cardDeck[r.cardId];
+        if (d !== undefined && raw[d]) reviewToday[d] = (reviewToday[d] || 0) + 1;
+      });
+
+      // 每个牌组先按自己的每日上限算“今天还能学多少”，再原样汇总到父牌组。
+      // 这样首页显示的待学数 = 点「开始学习」实际进入队列的卡片数。
       vms.forEach(function (vm) {
-        var introduced = introducedToday[vm.deck.id] || 0;
-        var remain = Math.max(0, vm.deck.newPerDay - introduced);
-        vm.dueNew = Math.min(vm.dueNew, remain);
+        var d = vm.deck;
+        var r = raw[d.id];
+        vm.total = r.total;
+        vm.dueLearn = r.learn;
+        var revRemain = Math.max(0, d.revPerDay - (reviewToday[d.id] || 0));
+        vm.dueRev = Math.min(r.rev, revRemain);
+        var newRemain = Math.max(0, d.newPerDay - (introducedToday[d.id] || 0));
+        vm.dueNew = Math.min(r.newCount, newRemain);
         vm.due = vm.dueLearn + vm.dueRev + vm.dueNew;
       });
 
@@ -96,7 +138,7 @@
       this.todayDue = todayDue;
       this.totalCards = state.cards.filter(function (c) { return c.suspended !== 1; }).length;
 
-      // 近 367 天每日复习数
+      // 近 367 天每日学习数
       var fromDay = t - 366;
       var dayCount = {};
       state.revlog.forEach(function (r) {
@@ -110,12 +152,15 @@
       while (dayCount[cursor]) { streak++; cursor--; }
       this.streak = streak;
 
-      // 保持率（近 30 天）
+      // 保持率（近 30 天，含今天共 30 天；只统计复习阶段的评分）
       var total30 = 0, good30 = 0;
       state.revlog.forEach(function (r) {
-        if (r.day >= t - 30) { total30++; if (r.grade >= 2) good30++; }
+        if (r.day >= t - 29 && r.day <= t && isReviewLog(r)) {
+          total30++;
+          if (r.grade >= 2) good30++;
+        }
       });
-      this.retention = total30 > 0 ? good30 / total30 : 0;
+      this.retention = total30 > 0 ? good30 / total30 : -1;
 
       // 本月打卡点阵
       var nowDate = new Date();
@@ -181,7 +226,6 @@
 
     // 按「父 → 子」顺序展开牌组列表（用于首页列表渲染）
     deckRows: function () {
-      var self = this;
       var decks = this.state.decks;
       var children = {};
       var known = {};
@@ -267,7 +311,10 @@
         if (idset[c.deckId]) { removedCards[c.id] = true; return false; }
         return true;
       });
-      this.state.notes = this.state.notes.filter(function (n) { return !idset[n.deckId]; });
+      // 只保留仍有关联卡片的笔记，顺手清掉历史遗留的孤儿笔记
+      var liveNotes = {};
+      this.state.cards.forEach(function (c) { liveNotes[c.noteId] = true; });
+      this.state.notes = this.state.notes.filter(function (n) { return liveNotes[n.id]; });
       this.state.revlog = this.state.revlog.filter(function (r) { return !removedCards[r.cardId]; });
       this.state.decks = this.state.decks.filter(function (d) { return !idset[d.id]; });
       if (this.state.decks.length === 0) {
@@ -325,7 +372,8 @@
       this.persist();
     },
 
-    // ---------- 学习队列（与鸿蒙端 Store.buildQueue 同口径） ----------
+    // ---------- 学习队列 ----------
+    // 顺序：到期的学习中卡片 → 新卡（每个牌组各自受每日新卡上限约束）→ 到期复习卡（每个牌组各自受每日复习上限约束）
     buildQueue: function (deckId, cram) {
       var state = this.state;
       var t = S.today();
@@ -333,7 +381,6 @@
       var ids = deckId > 0 ? this.descendants(deckId) : state.decks.map(function (d) { return d.id; });
       var idset = {};
       ids.forEach(function (id) { idset[id] = true; });
-      var deck = deckId > 0 ? this.getDeck(deckId) : null;
       var cards = state.cards.filter(function (c) { return idset[c.deckId] && c.suspended === 0; });
 
       if (cram) {
@@ -343,63 +390,67 @@
 
       var learn = cards.filter(function (c) {
         return (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs <= now;
-      }).sort(function (a, b) { return a.dueTs - b.dueTs; });
+      }).sort(function (a, b) { return (a.dueTs - b.dueTs) || (a.id - b.id); });
 
-      var review = cards.filter(function (c) {
-        return c.state === S.STATE_REVIEW && c.dueDay <= t;
-      }).sort(function (a, b) { return a.dueDay - b.dueDay; });
-
-      var newCards = cards.filter(function (c) { return c.state === S.STATE_NEW; })
-        .sort(function (a, b) { return a.created - b.created; });
-
-      var newLimit = deck ? deck.newPerDay : 20;
-      var revLimit = deck ? deck.revPerDay : 200;
-      if (!deck) {
-        // 全部牌组：各牌组每日上限之和
-        var allNew = 0, allRev = 0;
-        for (var a = 0; a < state.decks.length; a++) {
-          allNew += state.decks[a].newPerDay;
-          allRev += state.decks[a].revPerDay;
+      var newByDeck = {};
+      var revByDeck = {};
+      cards.forEach(function (c) {
+        if (c.state === S.STATE_NEW) {
+          (newByDeck[c.deckId] = newByDeck[c.deckId] || []).push(c);
+        } else if (c.state === S.STATE_REVIEW && c.dueDay <= t) {
+          (revByDeck[c.deckId] = revByDeck[c.deckId] || []).push(c);
         }
-        newLimit = allNew; revLimit = allRev;
-      } else if (deck.parentId <= 0) {
-        var nSum = 0, rSum = 0;
-        for (var i = 0; i < ids.length; i++) {
-          var sub = this.getDeck(ids[i]);
-          if (sub) { nSum += sub.newPerDay; rSum += sub.revPerDay; }
-        }
-        newLimit = nSum; revLimit = rSum;
-      }
-      var introduced = 0;
-      state.cards.forEach(function (c) {
-        if (idset[c.deckId] && c.suspended === 0 && c.firstDay === t) introduced++;
       });
-      newLimit = Math.max(0, newLimit - introduced);
 
+      var introduced = {};
       var cardDeck = {};
-      state.cards.forEach(function (c) { cardDeck[c.id] = c.deckId; });
-      var reviewToday = 0;
-      state.revlog.forEach(function (r) {
-        if (r.day === t && cardDeck[r.cardId] !== undefined && idset[cardDeck[r.cardId]]) reviewToday++;
+      state.cards.forEach(function (c) {
+        cardDeck[c.id] = c.deckId;
+        if (c.suspended === 0 && c.firstDay === t && idset[c.deckId]) {
+          introduced[c.deckId] = (introduced[c.deckId] || 0) + 1;
+        }
       });
-      var revQuota = Math.max(0, revLimit - reviewToday);
+      var reviewToday = {};
+      state.revlog.forEach(function (r) {
+        if (r.day !== t || !isReviewLog(r)) return;
+        var d = cardDeck[r.cardId];
+        if (d !== undefined && idset[d]) reviewToday[d] = (reviewToday[d] || 0) + 1;
+      });
 
-      var queue = learn.concat(newCards.slice(0, newLimit), review.slice(0, revQuota));
+      var newSel = [];
+      var revSel = [];
+      ids.forEach(function (id) {
+        var d = Store.getDeck(id);
+        if (!d) return;
+        var np = (newByDeck[id] || []).slice().sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+        var nq = Math.max(0, d.newPerDay - (introduced[id] || 0));
+        for (var i = 0; i < np.length && i < nq; i++) newSel.push(np[i]);
+        var rp = (revByDeck[id] || []).slice().sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
+        var rq = Math.max(0, d.revPerDay - (reviewToday[id] || 0));
+        for (var j = 0; j < rp.length && j < rq; j++) revSel.push(rp[j]);
+      });
+      newSel.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+      revSel.sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
+
+      var queue = learn.concat(newSel, revSel);
       return queue.map(function (c) { return c.id; });
     },
 
     // 评分：返回快照与 revlog id 供撤销
     gradeCard: function (card, grade, deck, elapsedSec, cram) {
+      var wasReview = card.state === S.STATE_REVIEW;
       var snapshot = JSON.parse(JSON.stringify(card));
       var ts = Date.now();
       S.applyGrade(card, grade, deck, ts);
       var revlogId = -1;
       if (!cram) {
         revlogId = DB.nextId(this.state, 'revlog');
-        this.state.revlog.push({
+        var entry = {
           id: revlogId, cardId: card.id, ts: ts, day: card.lastDay, grade: grade,
-          intervalAfter: card.interval, elapsed: Math.max(0, Math.round(elapsedSec))
-        });
+          intervalAfter: card.interval, elapsed: Math.max(0, Math.round(elapsedSec)),
+          phase: wasReview ? 1 : 0
+        };
+        this.state.revlog.push(entry);
         this.persist();
       }
       return { snapshot: snapshot, revlogId: revlogId };
@@ -444,7 +495,8 @@
     },
 
     gradeCounts: function (days) {
-      var from = S.today() - (days || 30);
+      var n = days || 30;
+      var from = S.today() - n + 1;
       var out = [0, 0, 0, 0];
       this.state.revlog.forEach(function (r) {
         if (r.day >= from && r.grade >= 0 && r.grade < 4) out[r.grade]++;
