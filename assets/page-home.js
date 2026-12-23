@@ -70,16 +70,16 @@
       } else {
         var pend = Store.learningPending ? Store.learningPending(0, '') : { count: 0, nextDueTs: 0 };
         var wait = pend.nextDueTs ? Math.max(1, Math.ceil((pend.nextDueTs - Date.now()) / 60000)) : 0;
-        var waitLine = pend.count > 0 ? ('还有 ' + pend.count + ' 张学习中的卡片没到时间，最早约 ' + wait + ' 分钟后再来。') : '';
+        var waitLine = pend.count > 0 ? ('还有 ' + pend.count + ' 张学习/重学中的卡片没到时间，最早约 ' + wait + ' 分钟后再来。') : '';
         body = '<div class="empty-inline">' + (waitLine || '今天没有到期的卡片。') + '<br>' + (waitLine ? '也可以先' : '可以') + '去「随机抽查」巩固，或到「牌组」里添加新卡片。</div>' +
           '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="quiz.html">' + icon('shuffle', 15) + ' 随机抽查</a><a class="btn btn-ghost btn-sm" href="browse.html">浏览卡片</a></div>';
       }
     } else {
       body = '<div class="queue-total"><b>' + total + '</b><span>张待学</span></div>' +
         '<ul class="queue-breakdown">' +
-          '<li><i class="qdot q-learn"></i>学习中<b>' + qLearn + '</b></li>' +
-          '<li><i class="qdot q-new"></i>新卡<b>' + qNew + '</b></li>' +
+          '<li><i class="qdot q-learn"></i>学习/重学<b>' + qLearn + '</b></li>' +
           '<li><i class="qdot q-rev"></i>复习<b>' + qRev + '</b></li>' +
+          '<li><i class="qdot q-new"></i>新卡<b>' + qNew + '</b></li>' +
         '</ul>' +
         '<div class="card-actions"><a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始今日学习</a><a class="btn btn-ghost btn-sm" href="study.html?mode=cram">专项练习</a></div>';
     }

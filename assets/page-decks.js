@@ -40,7 +40,8 @@
       okText: '删除', danger: true,
       onOk: function () {
         Store.deleteDeck(id);
-        C.toast('已删除牌组「' + d.name + '」', 'ok');
+        var saved = Store.lastPersistOk !== false;
+        C.toastSaved(saved, '已删除牌组「' + d.name + '」', '牌组已在当前页面删除，但写入本机存储失败，刷新后会恢复；请先导出备份');
         root.FApp.rerender(true);
       }
     });

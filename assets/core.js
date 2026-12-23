@@ -323,6 +323,12 @@
     }
   }
 
+  // 持久化结果统一反馈：写入失败时不能再用“已保存 / 已删除 / 已切换”误报成功
+  function toastSaved(ok, okMsg, failMsg) {
+    if (ok) toast(okMsg, 'ok');
+    else toast(failMsg || '操作已保留在当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份', 'err');
+  }
+
   // ---------- 弹窗 / 抽屉 ----------
   var confirmCb = null;
   var lastModalFocus = null;
@@ -346,14 +352,30 @@
     // 命令面板有自己的焦点圈定，避免和弹窗 / 抽屉的 Trap 互相抢焦点
     if (document.querySelector('#paletteRoot .palette')) return;
     var container = null;
+    // 只把真实可见的控件算进焦点圈：手机侧栏里隐藏的「收起侧栏」按钮不能当成最后一个焦点，否则 Tab 会提前逃出菜单
+    var visibleFocusables = function (rootEl) {
+      return Array.prototype.slice.call(rootEl.querySelectorAll(FOCUSABLE_SEL)).filter(function (el) {
+        var node = el, guard = 0;
+        while (node && node.nodeType === 1 && guard < 32) {
+          var cs = root.getComputedStyle ? root.getComputedStyle(node) : null;
+          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+          node = node.parentElement; guard++;
+        }
+        return true;
+      });
+    };
     var mr = document.getElementById('modalRoot');
     if (mr && mr.querySelector('.modal')) container = mr.querySelector('.modal');
     else {
       var dr = document.getElementById('drawerRoot');
       if (dr && dr.querySelector('.drawer')) container = dr.querySelector('.drawer');
     }
+    if (!container && document.documentElement.classList.contains('rail-open')) {
+      var rail = document.getElementById('rail');
+      if (rail && (!root.matchMedia || root.matchMedia('(max-width: 900px)').matches)) container = rail;
+    }
     if (!container) return;
-    var items = Array.prototype.slice.call(container.querySelectorAll(FOCUSABLE_SEL));
+    var items = visibleFocusables(container);
     if (!items.length) return;
     var first = items[0], last = items[items.length - 1], active = document.activeElement;
     if (!container.contains(active)) { if (ev.preventDefault) ev.preventDefault(); first.focus(); return; }
@@ -453,7 +475,7 @@
     fmtShortDay: fmtShortDay, fmtMonthDay: fmtMonthDay, weekdayLabel: weekdayLabel, relDayLabel: relDayLabel,
     relTime: relTime, fmtDuration: fmtDuration, fmtTimer: fmtTimer, fmtPercent: fmtPercent, fileStamp: fileStamp,
     lsGet: lsGet, lsSet: lsSet, downloadText: downloadText,
-    toast: toast, openModal: openModal, closeModal: closeModal, openConfirm: openConfirm, runConfirm: runConfirm,
+    toast: toast, toastSaved: toastSaved, openModal: openModal, closeModal: closeModal, openConfirm: openConfirm, runConfirm: runConfirm,
     openDrawer: openDrawer, closeDrawer: closeDrawer
   };
 })(typeof window !== 'undefined' ? window : globalThis);

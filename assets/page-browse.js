@@ -71,7 +71,7 @@
       var vm = { stateKey: row.stateKey, stateLabel: S.stateLabel(c.state, c.suspended) };
       var checked = !!st.selected[c.id];
       return '<div class="card-row' + (checked ? ' selected' : '') + '" data-row="' + c.id + '">' +
-        '<input type="checkbox" class="row-check" data-action="browse-check" data-id="' + c.id + '"' + (checked ? ' checked' : '') + ' aria-label="选择卡片：' + esc(String((n && n.front) || '').slice(0, 40) || ('#' + c.id)) + '">' +
+        '<label class="row-check-hit"><input type="checkbox" class="row-check" data-action="browse-check" data-id="' + c.id + '"' + (checked ? ' checked' : '') + ' aria-label="选择卡片：' + esc(String((n && n.front) || '').slice(0, 40) || ('#' + c.id)) + '"></label>' +
         '<button class="row-main" type="button" data-action="open-card" data-card="' + c.id + '">' +
           '<span class="row-front">' + esc(n ? n.front : '（笔记已丢失）') + '</span>' +
           '<span class="row-sub">' + esc(deck ? deck.name : '未知牌组') + (n && n.tags ? ' · ' + esc(n.tags) : '') + '</span>' +
@@ -101,6 +101,15 @@
     if (b) b.textContent = n;
   }
 
+  // 抽屉里编辑移动/暂停/删除卡片后，当前筛选结果可能已不包含它；把隐藏卡片从选择里剔除，防止批量误删
+  function pruneSelection() {
+    var allowed = {};
+    filtered().forEach(function (row) { allowed[row.card.id] = true; });
+    Object.keys(st.selected).forEach(function (id) {
+      if (!allowed[Number(id)]) delete st.selected[Number(id)];
+    });
+  }
+
   function openBulkMove() {
     var ids = selectedIds();
     if (ids.length === 0) return;
@@ -123,9 +132,10 @@
       message: '将同时删除对应的笔记与复习记录，无法恢复。',
       okText: '删除', danger: true,
       onOk: function () {
-        Store.deleteCards(ids);
+        var removed = Store.deleteCards(ids);
+        var saved = Store.lastPersistOk !== false;
         st.selected = {};
-        C.toast('已删除 ' + ids.length + ' 张卡片', 'ok');
+        C.toastSaved(saved, '已删除 ' + removed + ' 张卡片', '已从当前页面删除 ' + removed + ' 张卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');
         root.FApp.rerender(true);
       }
     });
@@ -144,6 +154,7 @@
     },
     render: function () {
       Store.refresh();
+      pruneSelection();
       var tags = Store.tagList();
       var selCount = selectedIds().length;
       var toolbar = '<div class="browse-toolbar card">' +
@@ -241,8 +252,9 @@
         var moved = Store.moveCards(ids, target);
         C.closeModal();
         if (moved > 0) {
+          var movedSaved = Store.lastPersistOk !== false;
           st.selected = {};
-          C.toast('已移动 ' + moved + ' 张卡片到「' + deck.name + '」', 'ok');
+          C.toastSaved(movedSaved, '已移动 ' + moved + ' 张卡片到「' + deck.name + '」', '已移动 ' + moved + ' 张卡片，但写入本机存储失败，刷新后会回到原牌组；请先导出备份');
         } else {
           // 没有任何变化时不清空选择，避免用户刚选好的卡片被白白取消
           C.toast('所选卡片已经在「' + deck.name + '」中，无需移动');
@@ -254,8 +266,9 @@
         var ids2 = selectedIds(); if (ids2.length === 0) return true;
         var paused = Store.suspendCards(ids2, true);
         if (paused > 0) {
+          var pausedSaved = Store.lastPersistOk !== false;
           st.selected = {};
-          C.toast('已暂停 ' + paused + ' 张卡片', 'ok');
+          C.toastSaved(pausedSaved, '已暂停 ' + paused + ' 张卡片', '已暂停 ' + paused + ' 张卡片，但写入本机存储失败，刷新后会恢复学习；请先导出备份');
         } else {
           C.toast('所选卡片已经是暂停状态');
         }
@@ -266,8 +279,9 @@
         var ids3 = selectedIds(); if (ids3.length === 0) return true;
         var resumed = Store.suspendCards(ids3, false);
         if (resumed > 0) {
+          var resumedSaved = Store.lastPersistOk !== false;
           st.selected = {};
-          C.toast('已恢复 ' + resumed + ' 张卡片', 'ok');
+          C.toastSaved(resumedSaved, '已恢复 ' + resumed + ' 张卡片', '已恢复 ' + resumed + ' 张卡片，但写入本机存储失败，刷新后会回到暂停状态；请先导出备份');
         } else {
           C.toast('所选卡片已经在学习队列中');
         }

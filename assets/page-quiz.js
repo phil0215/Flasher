@@ -93,13 +93,17 @@
   }
 
   function undo() {
-    if (q.phase !== 'running' || q.results.length === 0) return;
+    if ((q.phase !== 'running' && q.phase !== 'summary') || q.results.length === 0) return;
+    var fromSummary = q.phase === 'summary';
     q.results.pop();
     q.idx = Math.max(0, q.idx - 1);
     // 若当前 idx 已经越过队列末尾（刚结算前），回退到上一题
     if (q.idx >= q.queue.length) q.idx = q.queue.length - 1;
+    q.phase = 'running';
+    if (fromSummary) q.reason = '';
     q.revealed = true;
     q.cardShownAt = Date.now();
+    if (fromSummary) startTimer();
     C.toast('已撤销上一题');
     root.FApp.rerender(true);
   }
@@ -201,6 +205,7 @@
           '<h1>' + (total === 0 ? '没有完成任何抽查' : (early ? ('已完成 ' + total + ' / ' + totalQ + ' 题') : (pct >= 80 ? '掌握得不错！' : (pct >= 60 ? '再巩固一下' : '需要多复习几遍')))) + '</h1>' +
           '<p class="page-desc">' + (early ? '已提前结束 · ' : '') + '原队列 ' + totalQ + ' 题，完成 ' + total + ' 题' + (early ? '（未做 ' + skipped + ' 题）' : '') + ' · 答对 ' + ok + ' 题，答错 ' + (total - ok) + ' 题' + (total > 0 ? '，完成题正确率 ' + pct + '%' : '') + ' · 答题用时 ' + esc(C.fmtDuration(elapsedSum)) + '</p>' +
           '<div class="hero-actions">' +
+            (total > 0 ? '<button class="btn btn-ghost" type="button" data-action="quiz-undo">' + icon('undo', 16) + ' 撤销上一题</button>' : '') +
             (wrong.length > 0 ? '<button class="btn btn-primary" type="button" data-action="quiz-redo-wrong">' + icon('refresh', 16) + ' 只重做错题（' + wrong.length + '）</button>' : '') +
             '<button class="btn btn-ghost" type="button" data-action="quiz-again">' + icon('shuffle', 16) + ' 再抽一组</button>' +
             '<a class="btn btn-ghost" href="index.html">' + icon('home', 16) + ' 返回工作台</a>' +
@@ -273,10 +278,13 @@
         if (ev.key === 'z' || ev.key === 'Z') { undo(); return true; }
         return false;
       }
-      if (q.phase === 'summary' && ev.key === 'Enter') {
-        var wrong = q.results.filter(function (r) { return !r.ok; });
-        if (wrong.length > 0) redoWrong(); else { var ids = drawQueue(); if (ids.length > 0) start(ids, false); }
-        return true;
+      if (q.phase === 'summary') {
+        if (ev.key === 'z' || ev.key === 'Z') { undo(); return true; }
+        if (ev.key === 'Enter') {
+          var wrong = q.results.filter(function (r) { return !r.ok; });
+          if (wrong.length > 0) redoWrong(); else { var ids = drawQueue(); if (ids.length > 0) start(ids, false); }
+          return true;
+        }
       }
       return false;
     }

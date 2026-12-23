@@ -29,6 +29,12 @@
       okText: '删除', danger: true,
       onOk: function () {
         Store.deleteDeck(id);
+        var saved = Store.lastPersistOk !== false;
+        if (!saved) {
+          C.toast('牌组已在当前页面删除，但写入本机存储失败，刷新后会恢复；请先导出备份', 'err');
+          root.FApp.rerender(true);
+          return;
+        }
         C.toast('已删除牌组「' + d.name + '」', 'ok');
         root.location.href = 'decks.html';
       }
@@ -67,10 +73,10 @@
         '</div>' +
       '</div>';
 
-      var cardParts = '新卡 ' + counts.newCount + ' · 学习中 ' + (counts.learnCount + counts.relearnCount) + ' · 复习 ' + (counts.young + counts.mature);
+      var cardParts = '新卡 ' + counts.newCount + ' · 学习中 ' + counts.learnCount + ' · 重学中 ' + counts.relearnCount + ' · 复习 ' + (counts.young + counts.mature);
       if (counts.suspended > 0) cardParts += ' · 暂停 ' + counts.suspended;
       var tiles = [
-        { label: '待学', value: vm.due, sub: '学习中 ' + vm.dueLearn + ' · 新卡 ' + vm.dueNew + ' · 复习 ' + vm.dueRev, cls: 'hot' },
+        { label: '待学', value: vm.due, sub: '学习/重学 ' + vm.dueLearn + ' · 复习 ' + vm.dueRev + ' · 新卡 ' + vm.dueNew, cls: 'hot' },
         { label: '全部卡片', value: counts.total, sub: cardParts, cls: '' },
         { label: '复习中', value: counts.young + counts.mature, sub: '年轻 ' + counts.young + ' · 成熟 ' + counts.mature, cls: '' },
         { label: '已暂停', value: counts.suspended, sub: '可在卡片浏览里恢复', cls: '' }

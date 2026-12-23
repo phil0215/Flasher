@@ -576,7 +576,7 @@
         return o.limit > 0 ? rq.slice(0, o.limit) : rq;
       }
 
-      // mode === 'due'：到期的学习中卡片 → 各牌组按自己的每日新卡上限取新卡 → 各牌组按每日复习上限取到期复习卡
+      // mode === 'due'：到期的学习中/重学中卡片 → 各牌组按每日复习上限取到期复习卡 → 各牌组按每日新卡上限取新卡
       var learn = cards.filter(function (c) {
         return (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs <= now;
       }).sort(function (a, b) { return (a.dueTs - b.dueTs) || (a.id - b.id); });
@@ -604,7 +604,7 @@
       else newSel2.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
       revSel.sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
 
-      var queue = learn.concat(newSel2, revSel);
+      var queue = learn.concat(revSel, newSel2);
       var out = queue.map(function (c) { return c.id; });
       if (o.limit > 0) out = out.slice(0, o.limit);
       return out;

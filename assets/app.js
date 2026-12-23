@@ -240,9 +240,9 @@
   function toggleTheme() {
     var dark = C.isDark();
     Store.state.settings.colorMode = dark ? 'light' : 'dark';
-    Store.persist();
+    var saved = Store.persist();
     C.applyTheme();
-    C.toast(dark ? '已切换到浅色模式' : '已切换到深色模式');
+    C.toastSaved(saved, dark ? '已切换到浅色模式' : '已切换到深色模式', '深浅色已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
     rerender(true);
   }
 

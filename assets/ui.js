@@ -107,11 +107,22 @@
       C.toast('不能把牌组设为自己的子牌组', 'err');
       return;
     }
+    var stepsRaw = fval(form, 'steps').trim();
+    var stepParts = stepsRaw.split(/[,，\s]+/).filter(Boolean);
+    var stepsValid = stepParts.length > 0 && stepParts.every(function (tok) {
+      return /^\d+$/.test(tok) && Number(tok) >= 1 && Number(tok) <= 43200;
+    });
+    if (!stepsValid) {
+      C.toast('学习步骤需填写 1–43200 的整数分钟，用逗号分隔（例如 1, 10）', 'err');
+      var stepsEl = form.elements ? form.elements.steps : null;
+      if (stepsEl && stepsEl.focus) { try { stepsEl.focus(); } catch (e) {} }
+      return;
+    }
     var data = {
       id: id, name: name, parentId: parentId,
       newPerDay: C.clampInt(fval(form, 'newPerDay'), 0, 9999, 20),
       revPerDay: C.clampInt(fval(form, 'revPerDay'), 0, 9999, 200),
-      steps: DB.parseSteps(fval(form, 'steps')),
+      steps: DB.parseSteps(stepParts.join(',')),
       graduateInterval: C.clampInt(fval(form, 'graduateInterval'), 1, 3650, 1),
       easyInterval: C.clampInt(fval(form, 'easyInterval'), 2, 3650, 4)
     };
@@ -298,13 +309,13 @@
       });
     } else if (act === 'mark') {
       var on = Store.toggleMark(cardId);
-      C.toast(on ? '已加星标' : '已取消星标', 'ok');
+      C.toastSaved(Store.lastPersistOk !== false, on ? '已加星标' : '已取消星标', '星标只保留在当前页面，写入本机存储失败，刷新后会恢复原状态；请先导出备份');
       refreshDrawer('mark');
       if (cb) cb();
     } else if (act === 'suspend') {
       var sus = c.suspended === 1 ? 0 : 1;
       Store.setSuspend(cardId, sus === 1);
-      C.toast(sus === 1 ? '已暂停这张卡片' : '已恢复学习', 'ok');
+      C.toastSaved(Store.lastPersistOk !== false, sus === 1 ? '已暂停这张卡片' : '已恢复学习', sus === 1 ? '已暂停这张卡片，但写入本机存储失败，刷新后会恢复学习' : '已恢复这张卡片，但写入本机存储失败，刷新后会回到暂停状态');
       refreshDrawer('suspend');
       if (cb) cb();
     } else if (act === 'delete') {
@@ -315,8 +326,9 @@
         onOk: function () {
           if (drawerState) drawerState.onChanged = null;
           Store.deleteNote(nid);
+          var delSaved = Store.lastPersistOk !== false;
           C.closeDrawer(); drawerState = null;
-          C.toast('已删除卡片', 'ok');
+          C.toastSaved(delSaved, '已删除卡片', '已从当前页面删除卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');
           if (cb) cb();
         }
       });

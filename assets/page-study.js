@@ -5,7 +5,7 @@
   var icon = C.icon, esc = C.esc;
 
   var MODES = {
-    due: { label: '今日到期', desc: '到期的学习中卡片 + 新卡 + 到期复习卡', icon: 'zap' },
+    due: { label: '今日到期', desc: '到期的学习/重学卡片 → 到期复习卡 → 新卡', icon: 'zap' },
     new: { label: '只学新卡', desc: '按牌组每日新卡上限抽取没学过的新卡', icon: 'sparkle' },
     review: { label: '只复习到期', desc: '只抽今天到期的复习卡（按牌组每日上限），不引入新卡', icon: 'refresh' },
     wrong: { label: '错题重练', desc: '遗忘过或最近评为「重来」的卡片', icon: 'wrong' },
@@ -188,7 +188,7 @@
       if (st.limitDeadline && st.limitDeadline <= Date.now()) st.limitDeadline = Date.now() + 60000;
       startTimer();
     }
-    C.toast('已撤销上一张评分');
+    C.toastSaved(Store.lastPersistOk !== false, '已撤销上一张评分', '已撤销上一张评分，但写入本机存储失败，刷新后这次评分可能仍在；请先导出备份');
     root.FApp.rerender(true);
   }
 
@@ -321,9 +321,9 @@
         '<section class="card study-preview-card">' +
           '<div class="preview-num"><b>' + queue.length + '</b><span>张卡片可学</span></div>' +
           '<ul class="queue-breakdown">' +
-            '<li><i class="qdot q-learn"></i>学习中<b>' + cs.l + '</b></li>' +
-            '<li><i class="qdot q-new"></i>新卡<b>' + cs.n + '</b></li>' +
+            '<li><i class="qdot q-learn"></i>学习/重学<b>' + cs.l + '</b></li>' +
             '<li><i class="qdot q-rev"></i>复习<b>' + cs.r + '</b></li>' +
+            '<li><i class="qdot q-new"></i>新卡<b>' + cs.n + '</b></li>' +
           '</ul>' +
           '<div class="preview-actions">' +
             (queue.length > 0
@@ -397,7 +397,7 @@
     if (!st.noSchedule && sm.pendingCount > 0) {
       var waitMs = sm.pendingNextDueTs - Date.now();
       var waitTxt = waitMs <= 0 ? '现在' : (Math.max(1, Math.ceil(waitMs / 60000)) + ' 分钟后');
-      pendingHtml = '<p class="summary-pending">' + icon('clock', 15) + ' 还有 ' + sm.pendingCount + ' 张学习中的卡片没到时间，最早 ' + esc(waitTxt) + '再来学。</p>';
+      pendingHtml = '<p class="summary-pending">' + icon('clock', 15) + ' 还有 ' + sm.pendingCount + ' 张学习/重学中的卡片没到时间，最早 ' + esc(waitTxt) + '再来学。</p>';
     }
     var names = ['重来', '困难', '良好', '轻松'];
     var ring = root.FCharts ? root.FCharts.ring({ size: 140, stroke: 12, percent: sm.accuracy, big: pct + '%', sub: '良好 + 轻松占比', ariaLabel: '正确率 ' + pct + '%' }) : '<b>' + pct + '%</b>';
@@ -509,7 +509,7 @@
         var c = st.phase === 'running' ? Store.getCard(st.queue[st.idx]) : null;
         if (c) {
           var on = Store.toggleMark(c.id);
-          C.toast(on ? '已加星标' : '已取消星标');
+          C.toastSaved(Store.lastPersistOk !== false, on ? '已加星标' : '已取消星标', '星标只保留在当前页面，写入本机存储失败，刷新后会恢复原状态；请先导出备份');
           root.FApp.rerender(true);
         }
         return true;
@@ -528,7 +528,7 @@
           var pend2 = Store.learningPending ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
           if (pend2.count > 0) {
             var waitMin = Math.max(1, Math.ceil((pend2.nextDueTs - Date.now()) / 60000));
-            C.toast('还有 ' + pend2.count + ' 张学习中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
+            C.toast('还有 ' + pend2.count + ' 张学习/重学中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
             return true;
           }
           C.toast('当前条件下没有可学的卡片', 'err');

@@ -665,6 +665,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
   border: 1px solid var(--border); border-radius: var(--r-md);
 }
 .card-row.selected { border-color: var(--primary-ink); box-shadow: 0 0 0 2px rgba(var(--primary-ink-rgb), .18); }
+.row-check-hit { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; cursor: pointer; }
 .row-check {
   appearance: none; -webkit-appearance: none; margin: 0; padding: 0;
   width: 18px; height: 18px; flex: 0 0 auto; position: relative;
@@ -823,13 +824,13 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .chart-empty-note { margin-top: 4px; text-align: center; font-size: 12px; color: var(--text-3); }
 
 .heatmap { display: flex; flex-direction: column; gap: 4px; }
-.hm-months { display: grid; gap: 2px; font-size: 10px; color: var(--text-3); }
+.hm-months { display: grid; gap: 2px; font-size: 10px; color: var(--text-3); overflow: hidden; }
 .hm-month { white-space: nowrap; overflow: visible; }
-.hm-body { display: flex; gap: 5px; align-items: flex-start; }
-.hm-days { display: flex; flex-direction: column; gap: 2px; font-size: 9px; color: var(--text-3); line-height: 1; padding-top: 1px; }
-.hm-days span { height: 10px; display: flex; align-items: center; }
+.hm-body { display: flex; gap: 5px; align-items: stretch; }
+.hm-days { display: grid; grid-template-rows: repeat(7, 1fr); gap: 2px; font-size: 9px; color: var(--text-3); line-height: 1; }
+.hm-days span { display: flex; align-items: center; justify-content: center; }
 .hm-grid { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.hm-cell { display: block; width: 100%; aspect-ratio: 1 / 1; min-width: 6px; border-radius: 2.5px; background: var(--ring-bg); }
+.hm-cell { display: block; width: 100%; aspect-ratio: 1 / 1; min-width: 0; border-radius: 2.5px; background: var(--ring-bg); }
 .hm-cell.hm-pad { background: transparent; }
 .hm-cell.lv1 { background: rgba(var(--primary-rgb), .25); }
 .hm-cell.lv2 { background: rgba(var(--primary-rgb), .48); }
@@ -961,6 +962,7 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
 
 @media (max-width: 900px) {
   .only-mobile { display: inline-flex !important; }
+  html.rail-open { overflow: hidden; }
   .rail {
     position: fixed; left: 0; top: 0; bottom: 0;
     width: 258px; flex-basis: 258px;
@@ -973,6 +975,12 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   html.rail-open .rail-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(10, 14, 22, .45); }
   html.rail-collapsed .rail { width: 258px; flex-basis: 258px; }
   .rail-foot { display: none; }
+  .rail .brand { min-height: 44px; }
+  .rail .nav-item { min-height: 44px; }
+  .topbar .icon-btn { width: 44px; height: 44px; }
+  .topbar .btn-sm { min-height: 44px; padding-left: 12px; padding-right: 12px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .page-btn { min-width: 44px; height: 44px; font-size: 16px; }
   .shell { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .topbar { padding: 8px 14px; }
   .view { padding: 16px 14px 30px; }
@@ -997,7 +1005,13 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
 @media (max-width: 640px) {
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .hero { padding: 18px; }
+  .hero-main { min-width: 0; }
   .hero h1 { font-size: 21px; }
+  .hbar-row { gap: 8px; }
+  .hbar-label { flex-basis: 86px; }
+  .hbar-val { min-width: 38px; }
+  /* 大字号下底部导航按缩放后的视口重新定宽，避免 320px 屏被撑出横向滚动 */
+  html[data-font="lg"] .tabbar { width: calc(100vw / 1.12); left: 0; right: auto; }
   .hero-goal { width: 100%; }
   .card { padding: 15px 15px; }
   .study-card { padding: 18px 16px 20px; }
@@ -1027,28 +1041,60 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .modal-mask { padding: 5vh 10px 20px; }
   /* 让上一页 / 下一页留在同一行，页码信息单独居中放下一行，避免手机端分页被拆成三行 */
   .pagination .page-info { order: 3; width: 100%; text-align: center; margin: 4px 0 0; }
-  /* 手机端分页按钮放大到 44px 触控目标，避免 34px 小按钮难以点中 */
-  .page-btn { min-width: 44px; height: 44px; font-size: 16px; }
   /* iOS Safari 聚焦小于 16px 的输入框会自动放大页面，移动端表单控件统一 16px */
-  .input, .select, .textarea, .pal-input { font-size: 16px; }
+  .input, .select, .textarea, .pal-input { font-size: 16px; min-height: 44px; }
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 44px; }
+  .seg-btn { min-height: 44px; padding: 8px 14px; }
+  .swatch { width: 44px; height: 44px; border-radius: 12px; }
+  .color-input { width: 48px; height: 44px; }
+  .filter-chip { min-height: 44px; padding: 8px 14px; }
+  .select-sm { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+  .link-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
+  .link-more { min-height: 44px; padding: 10px 0; }
+  .mini-item { min-height: 44px; }
+  .crumb a { display: inline-flex; align-items: center; min-height: 44px; padding: 12px 2px; margin: -12px -2px; }
+  .help-section summary { min-height: 44px; display: flex; align-items: center; }
+  .deck-name { min-height: 44px; justify-content: center; }
+  .help-toc-links a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; margin: 0 -4px; }
+  .site-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+  .row-check-hit { width: 44px; height: 44px; margin: -8px -8px -8px -12px; }
+  .row-check { width: 24px; height: 24px; border-radius: 7px; }
+  .row-check:checked::after { left: 7px; top: 3px; width: 6px; height: 12px; }
+  .row-main { flex-basis: calc(100% - 58px); min-height: 44px; justify-content: center; }
   .stat-value { font-size: 20px; }
-  .history-table { min-width: 0; }
-  .history-table .his-deck, .history-table .his-next, .history-table .his-elapsed { display: none; }
-  .history-table th, .history-table td { padding: 9px 8px; }
-  .history-table .his-time { white-space: nowrap; font-size: 12px; padding-left: 10px; }
-  .history-table .his-card { max-width: 0; width: 100%; }
-  .history-table .his-card .link-card { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; }
-  .donut-legend { min-width: 0; }
+  /* 手机复习记录改为卡片行，牌组 / 评分后间隔 / 用时不再被隐藏 */
+  .history-table-wrap { overflow-x: visible; background: transparent; border: none; border-radius: 0; }
+  .history-table { min-width: 0; display: block; }
+  .history-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .history-table tbody { display: flex; flex-direction: column; gap: 8px; }
+  .history-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+  .history-table td { display: block; padding: 0; border: none; }
+  .history-table .his-card { grid-column: 1 / -1; grid-row: 1; max-width: none; width: auto; }
+  .history-table .his-card .link-card { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; font-size: 14px; line-height: 1.45; }
+  .history-table .his-time { grid-column: 1; grid-row: 2; white-space: nowrap; font-size: 12px; color: var(--text-3); }
+  .history-table .his-grade { grid-column: 2; grid-row: 2; justify-self: end; }
+  .history-table .his-deck { grid-column: 1 / -1; grid-row: 3; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+  .history-table .his-deck::before { content: '牌组 · '; color: var(--text-3); }
+  .history-table .his-next { grid-column: 1; grid-row: 4; font-size: 12px; color: var(--text-2); }
+  .history-table .his-next::before { content: '评分后间隔 · '; color: var(--text-3); }
+  .history-table .his-elapsed { grid-column: 2; grid-row: 4; justify-self: end; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+  .history-table .his-elapsed::before { content: '用时 · '; color: var(--text-3); }
+  .donut-wrap { justify-content: center; }
+  .donut-legend { min-width: 0; flex-basis: 100%; }
   .donut-legend .dl-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+  html[data-font="lg"] .drawer { width: min(470px, calc(95vw / 1.12)); }
 }
 
 @media (max-width: 380px) {
   .top-new span { display: none; }
   .tab-item span { font-size: 10px; }
+  html[data-font="lg"] .page-stats .stat-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* 大字号：整体放大界面（现代浏览器支持 CSS zoom） */
-html[data-font="lg"] .app { zoom: 1.12; }
+/* 大字号：整体放大界面（含弹窗、抽屉、命令面板与 toast） */
+html[data-font="lg"] body { zoom: 1.12; }
+html[data-font="lg"] #toastRoot, html[data-font="lg"] .toast { max-width: calc(92vw / 1.12); }
 
 /* 减少动态效果 */
 @media (prefers-reduced-motion: reduce) {

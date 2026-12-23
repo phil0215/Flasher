@@ -63,10 +63,10 @@
     reader.onload = function () {
       try {
         var data = JSON.parse(String(reader.result || ''));
-        DB.importBackup(Store.state, data);
+        var added = DB.importBackup(Store.state, data) || {};
         var saved = Store.persist();
         root.FApp.rerender(false);
-        if (saved) C.toast('已导入备份：' + Store.state.decks.length + ' 个牌组 · ' + Store.state.cards.length + ' 张卡片', 'ok');
+        if (saved) C.toast('已导入备份：' + (added.decks || 0) + ' 个牌组 · ' + (added.cards || 0) + ' 张卡片 · ' + (added.revlog || 0) + ' 条记录', 'ok');
         else C.toast('已导入到当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份并清理存储空间', 'err');
       } catch (e) {
         C.toast('导入失败：' + ((e && e.message) || '文件格式不正确'), 'err');
@@ -168,9 +168,9 @@
         var hex = C.tryNormalizeHex(t.value) || st.customHex;
         st.customHex = hex;
         st.themeIndex = C.CUSTOM_THEME;
-        Store.persist();
+        var colorSaved = Store.persist();
         C.applyTheme();
-        C.toast('已应用自定义颜色 ' + hex, 'ok');
+        C.toastSaved(colorSaved, '已应用自定义颜色 ' + hex, '自定义颜色已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
         root.FApp.rerender(true);
         return;
       }
@@ -179,9 +179,9 @@
         if (!norm) { C.toast('请输入有效的颜色，例如 #F0605F', 'err'); root.FApp.rerender(true); return; }
         st.customHex = norm;
         st.themeIndex = C.CUSTOM_THEME;
-        Store.persist();
+        var hexSaved = Store.persist();
         C.applyTheme();
-        C.toast('已应用自定义颜色 ' + norm, 'ok');
+        C.toastSaved(hexSaved, '已应用自定义颜色 ' + norm, '自定义颜色已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
         root.FApp.rerender(true);
         return;
       }
@@ -206,8 +206,8 @@
       } else if (key === 'defaultRevPerDay') {
         st.defaultRevPerDay = C.clampInt(t.value, 0, 9999, 200);
       } else return;
-      Store.persist();
-      C.toast('设置已保存', 'ok');
+      var settingSaved = Store.persist();
+      C.toastSaved(settingSaved, '设置已保存', '设置已应用到当前页面，但写入本机存储失败，刷新后会恢复原设置');
       root.FApp.rerender(true);
     },
     onAction: function (action, el) {
@@ -216,9 +216,9 @@
         var mode = el.getAttribute('data-mode');
         if (['system', 'light', 'dark'].indexOf(mode) < 0) return true;
         st.colorMode = mode;
-        Store.persist();
+        var modeSaved = Store.persist();
         C.applyTheme();
-        C.toast(mode === 'system' ? '已跟随系统深浅色' : (mode === 'dark' ? '已切换为深色模式' : '已切换为浅色模式'));
+        C.toastSaved(modeSaved, mode === 'system' ? '已跟随系统深浅色' : (mode === 'dark' ? '已切换为深色模式' : '已切换为浅色模式'), '深浅色已应用到当前页面，但写入本机存储失败，刷新后会恢复原设置');
         root.FApp.rerender(true);
         return true;
       }
@@ -226,9 +226,9 @@
         var i = parseInt(el.getAttribute('data-i'), 10);
         if (!(i >= 0 && i < C.THEMES.length)) return true;
         st.themeIndex = i;
-        Store.persist();
+        var themeSaved = Store.persist();
         C.applyTheme();
-        C.toast('已换主题：' + C.THEMES[i].name);
+        C.toastSaved(themeSaved, '已换主题：' + C.THEMES[i].name, '主题已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
         root.FApp.rerender(true);
         return true;
       }
@@ -238,18 +238,18 @@
         if (!norm) { C.toast('请输入有效的颜色，例如 #F0605F', 'err'); return true; }
         st.customHex = norm;
         st.themeIndex = C.CUSTOM_THEME;
-        Store.persist();
+        var hexSaved = Store.persist();
         C.applyTheme();
-        C.toast('已应用自定义颜色 ' + norm, 'ok');
+        C.toastSaved(hexSaved, '已应用自定义颜色 ' + norm, '自定义颜色已应用到当前页面，但写入本机存储失败，刷新后会恢复原主题');
         root.FApp.rerender(true);
         return true;
       }
       if (action === 'set-fontscale') {
         var scale = el.getAttribute('data-mode') === 'lg' ? 'lg' : 'std';
         st.fontScale = scale;
-        Store.persist();
+        var fontSaved = Store.persist();
         C.applyTheme();
-        C.toast(scale === 'lg' ? '已切换为大号字体' : '已切换为标准字号');
+        C.toastSaved(fontSaved, scale === 'lg' ? '已切换为大号字体' : '已切换为标准字号', '字号已应用到当前页面，但写入本机存储失败，刷新后会恢复原字号');
         root.FApp.rerender(true);
         return true;
       }

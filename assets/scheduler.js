@@ -159,7 +159,8 @@
   function stateLabel(state, suspended) {
     if (suspended === 1) return '已暂停';
     if (state === STATE_NEW) return '新卡';
-    if (state === STATE_LEARN || state === STATE_RELEARN) return '学习中';
+    if (state === STATE_LEARN) return '学习中';
+    if (state === STATE_RELEARN) return '重学中';
     return '复习';
   }
 

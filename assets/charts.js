@@ -76,7 +76,7 @@
     var gridCols = '';
     var monthCells = '';
     for (var c2 = 0; c2 < weeks; c2++) {
-      gridCols += 'minmax(9px,1fr) ';
+      gridCols += 'minmax(0,1fr) ';
       monthCells += '<span class="hm-month">' + esc(monthLabels[c2] || '') + '</span>';
     }
     var html = '<div class="heatmap" role="img" aria-label="' + esc((opts.title || '热力图') + '：共 ' + total + ' 次评分，活跃 ' + active + ' 天，单日最多 ' + max + ' 次') + '">' +
