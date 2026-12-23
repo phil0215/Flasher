@@ -638,7 +638,14 @@
       try {
         var mq = root.matchMedia('(prefers-color-scheme: dark)');
         if (mq && mq.addEventListener) mq.addEventListener('change', function () {
-          if (Store.state.settings.colorMode === 'system') { C.applyTheme(); refreshThemeIcon(); }
+          if (Store.state.settings.colorMode === 'system') {
+            C.applyTheme(); refreshThemeIcon();
+            // 设置页「外观」卡头的「浅色 / 深色」是渲染时写死的文本；跟随系统切到深色后必须同步，不能页面已变深还写着浅色
+            if (current === 'settings') {
+              var hint = document.querySelector('#set-appearance .card-hint');
+              if (hint) hint.textContent = C.themeInfo().name + ' · ' + (C.isDark() ? '深色' : '浅色');
+            }
+          }
         });
       } catch (e) {}
       try {
