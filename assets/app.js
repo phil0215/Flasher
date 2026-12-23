@@ -44,6 +44,8 @@
   var storageTimer = 0;
   var syncPending = false;
   var lastRenderDay = 0;
+  var imeComposing = false;
+  var imeEndGuardUntil = 0;
 
   function $(sel) { return document.querySelector(sel); }
   function pageInfo(id) { return PAGES[id] || EXTRA[id] || { label: id, icon: 'info', tab: '' }; }
@@ -495,6 +497,10 @@
   }
 
   function onKeydown(ev) {
+    // 输入法组合期间（中文拼音选词等）的 Enter / Esc / 方向键属于输入法，不能当成页面快捷键：
+    // 否则牌组 / 卡片弹窗会在选词时误提交或直接关闭丢稿，命令面板也会被关闭、误移选中项或误打开条目。
+    // 部分 Safari 会在 compositionend 之后才派发确认选词的那一次 Enter（isComposing 已是 false），用短暂保护窗兜住。
+    if (imeComposing || ev.isComposing || ev.keyCode === 229 || ev.which === 229 || Date.now() < imeEndGuardUntil) return;
     var mod = ev.ctrlKey || ev.metaKey;
     if (mod && (ev.key === 'k' || ev.key === 'K')) {
       if (ev.preventDefault) ev.preventDefault();
@@ -617,6 +623,11 @@
     document.addEventListener('input', onInput);
     document.addEventListener('change', onChange);
     document.addEventListener('keydown', onKeydown);
+    document.addEventListener('compositionstart', function () { imeComposing = true; imeEndGuardUntil = 0; });
+    document.addEventListener('compositionend', function () {
+      imeComposing = false;
+      imeEndGuardUntil = Date.now() + 60;
+    });
     if (root.addEventListener) {
       root.addEventListener('resize', onWindowResize);
       root.addEventListener('orientationchange', onWindowResize);
