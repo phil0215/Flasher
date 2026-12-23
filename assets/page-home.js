@@ -5,7 +5,7 @@
   var icon = C.icon, esc = C.esc;
 
   var TIPS = [
-    '每天先清掉「到期复习」，再学新卡，记忆最牢。',
+    '每天先清掉到期的学习/重学与复习卡，再学新卡，记忆最牢。',
     '评分「重来」的卡片会缩短间隔重新出现，不要觉得麻烦。',
     '在卡片浏览里可以搜索、按标签筛选、批量移动或暂停卡片。',
     '按 Ctrl+K（或 /）可以随时打开命令面板，搜索页面和卡片。',
@@ -179,7 +179,7 @@
         '<div class="hero-main">' +
           '<span class="eyebrow">' + esc(C.fmtDate(Date.now())) + ' · ' + esc(C.weekdayLabel(today)) + '</span>' +
           '<h1>' + esc(greeting()) + '，' + greetingText() + '</h1>' +
-          '<p class="hero-sub">' + (Store.todayDue > 0 ? '按间隔重复计划，先清到期复习，再学新卡。' : (allSuspended() ? '全部卡片都已暂停，暂停期间不会进入学习队列；到卡片浏览里恢复即可继续。' : (Store.totalCards > 0 ? '可以自由练习，或者添加新卡片。' : '星卡片是一个本地优先的记忆卡应用：牌组、卡片、复习记录全部保存在当前浏览器。'))) + '</p>' +
+          '<p class="hero-sub">' + (Store.todayDue > 0 ? '按间隔重复计划，先清到期的学习/重学与复习卡，再学新卡。' : (allSuspended() ? '全部卡片都已暂停，暂停期间不会进入学习队列；到卡片浏览里恢复即可继续。' : (Store.totalCards > 0 ? '可以自由练习，或者添加新卡片。' : '星卡片是一个本地优先的记忆卡应用：牌组、卡片、复习记录全部保存在当前浏览器。'))) + '</p>' +
           '<div class="hero-actions">' +
             (Store.todayDue > 0 ? '<a class="btn btn-primary btn-lg" href="study.html">' + icon('play', 18) + ' 开始今日学习</a>' : '') +
             '<a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a>' +

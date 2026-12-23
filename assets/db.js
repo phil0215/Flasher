@@ -80,10 +80,11 @@
   function normalizeDeck(d) {
     var src = d && typeof d === 'object' ? d : {};
     var id = num(src.id, 0);
+    var parentId = Math.floor(num(src.parentId !== undefined ? src.parentId : src.parent_id, -1));
     return {
       id: id > 0 ? Math.floor(id) : 0,
       name: String(src.name == null ? '未命名牌组' : src.name).slice(0, 60) || '未命名牌组',
-      parentId: num(src.parentId !== undefined ? src.parentId : src.parent_id, -1),
+      parentId: parentId > 0 ? parentId : -1,
       newPerDay: Math.max(0, Math.min(9999, Math.floor(num(src.newPerDay !== undefined ? src.newPerDay : src.new_per_day, 20)))),
       revPerDay: Math.max(0, Math.min(9999, Math.floor(num(src.revPerDay !== undefined ? src.revPerDay : src.rev_per_day, 200)))),
       steps: parseSteps(src.steps !== undefined ? src.steps : '1,10'),
@@ -93,6 +94,15 @@
     };
   }
 
+  function normalizeTagString(tags) {
+    var parts = String(tags == null ? '' : tags).split(/[\s,，]+/).filter(Boolean);
+    var seen = {}, out = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (!seen[parts[i]]) { seen[parts[i]] = true; out.push(parts[i]); }
+    }
+    return out.join(' ');
+  }
+
   function normalizeNote(n) {
     var src = n && typeof n === 'object' ? n : {};
     return {
@@ -100,7 +110,7 @@
       deckId: num(src.deckId !== undefined ? src.deckId : src.deck_id, 1),
       front: String(src.front == null ? '' : src.front),
       back: String(src.back == null ? '' : src.back),
-      tags: String(src.tags == null ? '' : src.tags),
+      tags: normalizeTagString(src.tags),
       modelId: 1,
       fieldsJson: '',
       importGuid: String(src.importGuid !== undefined ? src.importGuid : (src.import_guid !== undefined ? src.import_guid : '')),
@@ -116,29 +126,34 @@
       noteId: num(src.noteId !== undefined ? src.noteId : src.note_id, 0),
       deckId: num(src.deckId !== undefined ? src.deckId : src.deck_id, 1),
       state: Math.max(0, Math.min(3, Math.floor(num(src.state, 0)))),
-      dueTs: num(src.dueTs !== undefined ? src.dueTs : src.due_ts, 0),
-      dueDay: num(src.dueDay !== undefined ? src.dueDay : src.due_day, 0),
-      interval: num(src.interval, 0),
-      ease: num(src.ease, 2.5),
-      step: Math.max(0, Math.floor(num(src.step, 0))),
-      lapses: Math.max(0, Math.floor(num(src.lapses, 0))),
+      dueTs: Math.max(0, num(src.dueTs !== undefined ? src.dueTs : src.due_ts, 0)),
+      dueDay: Math.floor(num(src.dueDay !== undefined ? src.dueDay : src.due_day, 0)),
+      interval: Math.max(0, Math.min(36500, num(src.interval, 0))),
+      ease: Math.max(1.3, Math.min(3.5, num(src.ease, 2.5))),
+      step: Math.max(0, Math.min(999, Math.floor(num(src.step, 0)))),
+      lapses: Math.max(0, Math.min(999999, Math.floor(num(src.lapses, 0)))),
       suspended: num(src.suspended, 0) === 1 ? 1 : 0,
-      lastDay: num(src.lastDay !== undefined ? src.lastDay : src.last_day, 0),
-      firstDay: num(src.firstDay !== undefined ? src.firstDay : src.first_day, 0),
+      lastDay: Math.max(0, Math.floor(num(src.lastDay !== undefined ? src.lastDay : src.last_day, 0))),
+      firstDay: Math.max(0, Math.floor(num(src.firstDay !== undefined ? src.firstDay : src.first_day, 0))),
       created: num(src.created, now())
     };
   }
 
   function normalizeRevlog(r) {
     var src = r && typeof r === 'object' ? r : {};
+    var ts = num(src.ts, now());
+    var day = num(src.day, 0);
+    if (!(day > 0) && root.FScheduler && typeof root.FScheduler.dayNum === 'function') {
+      day = root.FScheduler.dayNum(ts);
+    }
     return {
       id: num(src.id, 0),
       cardId: num(src.cardId !== undefined ? src.cardId : src.card_id, 0),
-      ts: num(src.ts, now()),
-      day: num(src.day, 0),
+      ts: ts,
+      day: Math.floor(day),
       grade: Math.max(0, Math.min(3, Math.floor(num(src.grade, 0)))),
-      intervalAfter: num(src.intervalAfter !== undefined ? src.intervalAfter : src.interval_after, 0),
-      elapsed: Math.max(0, Math.floor(num(src.elapsed, 0))),
+      intervalAfter: Math.max(0, Math.min(36500, num(src.intervalAfter !== undefined ? src.intervalAfter : src.interval_after, 0))),
+      elapsed: Math.max(0, Math.min(86400, Math.floor(num(src.elapsed, 0)))),
       phase: src.phase === 0 || src.phase === 1 ? src.phase : undefined
     };
   }
@@ -148,7 +163,7 @@
     var out = defaultSettings();
     out.colorMode = ['system', 'light', 'dark'].indexOf(src.colorMode) >= 0 ? src.colorMode : 'system';
     out.themeIndex = Number.isInteger(src.themeIndex) ? Math.max(0, Math.min(30, src.themeIndex)) : 0;
-    out.customHex = typeof src.customHex === 'string' ? src.customHex : '#F0605F';
+    out.customHex = (root.FCore && typeof root.FCore.tryNormalizeHex === 'function' && root.FCore.tryNormalizeHex(src.customHex)) || '#F0605F';
     out.dailyGoal = Math.max(1, Math.min(2000, Math.floor(num(src.dailyGoal, 50))));
     out.defaultNewPerDay = Math.max(0, Math.min(9999, Math.floor(num(src.defaultNewPerDay, 20))));
     out.defaultRevPerDay = Math.max(0, Math.min(9999, Math.floor(num(src.defaultRevPerDay, 200))));
@@ -197,7 +212,12 @@
       if (typeof localStorage !== 'undefined') raw = localStorage.getItem(KEY);
       if (raw === null) raw = memory;
       if (!raw) return defaultState();
-      return normalizeState(JSON.parse(raw));
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.decks) || !Array.isArray(parsed.notes) ||
+          !Array.isArray(parsed.cards) || !Array.isArray(parsed.revlog)) {
+        throw new Error('本机数据结构不完整或已损坏');
+      }
+      return normalizeState(parsed);
     } catch (e) {
       loadError = (e && e.message) ? e.message : '数据解析失败';
       // 原始数据另存一份，避免后续保存把坏数据彻底覆盖
@@ -285,6 +305,9 @@
     var oldNotes = data.notes.map(normalizeNote);
     var oldCards = data.cards.map(normalizeCard);
     var oldRev = data.revlog.map(normalizeRevlog);
+    var usedNoteIds = {};
+    oldCards.forEach(function (c) { if (c.noteId > 0) usedNoteIds[c.noteId] = true; });
+    var liveNotes = oldNotes.filter(function (n) { return !!usedNoteIds[n.id]; });
 
     var deckById = {};
     oldDecks.forEach(function (d) { if (d.id > 0) deckById[d.id] = d; });
@@ -313,7 +336,7 @@
     });
 
     var noteMap = {};
-    oldNotes.forEach(function (n) {
+    liveNotes.forEach(function (n) {
       var nn = normalizeNote(n);
       nn.id = nextId(state, 'note');
       nn.deckId = deckMap[n.deckId] !== undefined ? deckMap[n.deckId] : state.decks[0].id;
@@ -347,11 +370,13 @@
       addedRev++;
     });
 
-    return { decks: oldDecks.length, notes: oldNotes.length, cards: addedCards, revlog: addedRev };
+    return { decks: oldDecks.length, notes: liveNotes.length, cards: addedCards, revlog: addedRev };
   }
 
   function csvCell(v) {
     var s = String(v == null ? '' : v);
+    // 防止表格软件把以 = + - @ 开头的内容当成公式执行（CSV 注入）
+    if (/^[\t\r\n ]*[=+\-@]/.test(s)) s = "'" + s;
     if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
     return s;
   }

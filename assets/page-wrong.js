@@ -6,13 +6,15 @@
 
   var st = { deckId: 0, sort: 'lapses', page: 1, pageSize: 15 };
 
+  function filterDeck(list) {
+    if (st.deckId <= 0) return list;
+    var idset = {};
+    Store.descendants(st.deckId).forEach(function (id) { idset[id] = true; });
+    return list.filter(function (w) { return !!idset[w.card.deckId]; });
+  }
+
   function allWrong() {
-    var list = Store.weakCards(0);
-    if (st.deckId > 0) {
-      var idset = {};
-      Store.descendants(st.deckId).forEach(function (id) { idset[id] = true; });
-      list = list.filter(function (w) { return !!idset[w.card.deckId]; });
-    }
+    var list = filterDeck(Store.weakCards(0));
     if (st.sort === 'recent') {
       // 「最近出错」按最近一次评为「重来」的时间排，不能拿之后一次评「良好」的时间来排
       list.sort(function (a, b) { return (b.lastAgainTs - a.lastAgainTs) || (b.lastTs - a.lastTs) || (b.lapses - a.lapses) || (a.card.id - b.card.id); });
@@ -22,6 +24,10 @@
       list.sort(function (a, b) { return (b.lapses - a.lapses) || (b.lastTs - a.lastTs) || (a.card.id - b.card.id); });
     }
     return list;
+  }
+
+  function pausedWrong() {
+    return filterDeck(Store.weakCards(0, true).filter(function (w) { return w.card.suspended === 1; }));
   }
 
   function paginationHtml(total, pages) {
@@ -42,6 +48,7 @@
     render: function () {
       Store.refresh();
       var all = allWrong();
+      var paused = pausedWrong();
       var pages = Math.max(1, Math.ceil(all.length / st.pageSize));
       if (st.page > pages) st.page = pages;
       var rows = all.slice((st.page - 1) * st.pageSize, st.page * st.pageSize);
@@ -53,7 +60,7 @@
 
       var head = '<div class="page-head">' +
         '<div><h1>' + icon('wrong', 22) + ' 错题回顾' + (deck ? ' <small>· ' + esc(deck.name) + '</small>' : '') + '</h1>' +
-        '<p class="page-desc">这里汇总了所有「遗忘过」或「最近一次评为重来」的卡片，按薄弱程度排序。点击卡片查看详情与做题轨迹。</p></div>' +
+        '<p class="page-desc">这里汇总所有未暂停且「遗忘过」或「最近一次评为重来」的卡片，按薄弱程度排序。点击卡片查看详情与做题轨迹。</p></div>' +
         '<div class="page-actions">' +
           (deck ? '<a class="btn btn-ghost btn-sm" href="wrong.html">查看全部牌组错题</a>' : '') +
           (all.length > 0
@@ -63,7 +70,7 @@
       '</div>';
 
       var tiles = [
-        { label: '错题总数', value: all.length, sub: '含所有子牌组', cls: all.length > 0 ? 'hot' : '' },
+        { label: '在学错题', value: all.length, sub: paused.length > 0 ? ('不含已暂停（全部 ' + (all.length + paused.length) + ' 张）') : '含所有子牌组', cls: all.length > 0 ? 'hot' : '' },
         { label: '最近评为「重来」', value: hardCount, sub: '最近一次评分是重来', cls: '' },
         { label: '平均遗忘次数', value: all.length ? (sumLapses / all.length).toFixed(1) : '0', sub: '次 / 张', cls: '' },
         { label: '最高遗忘次数', value: maxLapses, sub: '次', cls: '' }
@@ -81,10 +88,18 @@
         '</div>' +
       '</div>';
 
+      var pausedNote = (all.length > 0 && paused.length > 0)
+        ? '<p class="summary-pending">' + icon('pause', 15) + ' 另有 ' + paused.length + ' 张错题已暂停，未计入本页与重练。 <a class="link-btn" href="browse.html?state=suspended">查看已暂停卡片</a></p>'
+        : '';
       var body;
       if (all.length === 0) {
-        body = '<div class="empty"><b>太棒了，目前没有错题</b><p>复习时评为「重来」的卡片会自动进入这里，方便你集中重练。</p>' +
-          '<div class="empty-actions"><a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始学习</a><a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a></div></div>';
+        if (paused.length > 0) {
+          body = '<div class="empty"><b>当前没有在学的错题</b><p>有 ' + paused.length + ' 张错题已暂停，不计入错题列表和重练；到卡片浏览里恢复后会重新出现在这里。</p>' +
+            '<div class="empty-actions"><a class="btn btn-primary" href="browse.html?state=suspended">' + icon('pause', 16) + ' 查看已暂停卡片</a><a class="btn btn-ghost" href="study.html">' + icon('play', 16) + ' 开始学习</a></div></div>';
+        } else {
+          body = '<div class="empty"><b>太棒了，目前没有错题</b><p>复习时评为「重来」的卡片会自动进入这里，方便你集中重练。</p>' +
+            '<div class="empty-actions"><a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始学习</a><a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a></div></div>';
+        }
       } else {
         body = '<div class="wrong-list">' + rows.map(function (w, i) {
           var c = w.card;
@@ -109,7 +124,7 @@
         }).join('') + '</div>' + paginationHtml(all.length, pages);
       }
 
-      return '<div class="page page-wrong">' + head + stats + (all.length > 0 ? toolbar : '') + body + '</div>';
+      return '<div class="page page-wrong">' + head + stats + pausedNote + (all.length > 0 ? toolbar : '') + body + '</div>';
     },
     onAction: function (action, el) {
       if (action === 'wrong-sort') { st.sort = el.getAttribute('data-sort') || 'lapses'; st.page = 1; root.FApp.rerender(true); return true; }

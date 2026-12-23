@@ -759,11 +759,14 @@
       return list;
     },
 
-    // 所有标签及数量
+    // 所有标签及数量（只统计仍有关联卡片的笔记，避免历史孤儿笔记把标签计数撑大）
     tagList: function () {
+      var liveNotes = {};
+      this.state.cards.forEach(function (c) { if (c.noteId > 0) liveNotes[c.noteId] = true; });
       var map = {};
       this.state.notes.forEach(function (n) {
-        String(n.tags || '').split(/\s+/).filter(Boolean).forEach(function (tg) { map[tg] = (map[tg] || 0) + 1; });
+        if (!liveNotes[n.id]) return;
+        String(n.tags || '').split(/[\s,，]+/).filter(Boolean).forEach(function (tg) { map[tg] = (map[tg] || 0) + 1; });
       });
       return Object.keys(map).map(function (t) { return { tag: t, count: map[t] }; })
         .sort(function (a, b) { return b.count - a.count || a.tag.localeCompare(b.tag, 'zh'); });
@@ -783,12 +786,13 @@
     },
 
     // 薄弱 / 错题卡片：lapses>0 或最近一次评分为「重来」，按遗忘次数、最近评分时间倒序
-    weakCards: function (limit) {
+    // includeSuspended=true 时也返回已暂停卡片，用于错题页区分“没有错题”与“错题都被暂停了”
+    weakCards: function (limit, includeSuspended) {
       var lg = this.lastGrades();
       var out = [];
       for (var i = 0; i < this.state.cards.length; i++) {
         var c = this.state.cards[i];
-        if (c.suspended === 1) continue;
+        if (c.suspended === 1 && !includeSuspended) continue;
         var last = lg[c.id];
         if (c.lapses > 0 || (last && last.grade === S.G_AGAIN)) {
           out.push({

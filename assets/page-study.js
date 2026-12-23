@@ -143,6 +143,9 @@
     var deck = Store.getDeck(card.deckId) || Store.state.decks[0];
     var noSched = isNoSched();
     var res = Store.gradeCard(card, g, deck, elapsed, noSched);
+    if (!noSched && Store.lastPersistOk === false) {
+      C.toast('评分已应用到当前页面，但写入本机存储失败，刷新后会恢复原评分；请先导出备份', 'err');
+    }
     var inSteps = !noSched && (card.state === S.STATE_LEARN || card.state === S.STATE_RELEARN);
     var entry = {
       cardId: card.id, grade: g, elapsed: elapsed, noSched: noSched,
@@ -184,8 +187,8 @@
       st.phase = 'running';
       st.reason = '';
       st.summary = null;
-      // 小结页读了太久导致原限时已过时，给 1 分钟把刚撤销的这一张重新评完
-      if (st.limitDeadline && st.limitDeadline <= Date.now()) st.limitDeadline = Date.now() + 60000;
+      // 小结页读了太久或原限时只剩几秒时，至少再给 1 分钟把刚撤销的这一张重新评完
+      if (st.limitDeadline && st.limitDeadline < Date.now() + 60000) st.limitDeadline = Date.now() + 60000;
       startTimer();
     }
     C.toastSaved(Store.lastPersistOk !== false, '已撤销上一张评分', '已撤销上一张评分，但写入本机存储失败，刷新后这次评分可能仍在；请先导出备份');
@@ -567,6 +570,13 @@
           st.noSchedule = false;
           var q = buildQueueFor(st);
           if (q.length > 0) startSession(q, false);
+          else {
+            var pend = Store.learningPending ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
+            if (pend.count > 0) {
+              var waitMin = Math.max(1, Math.ceil((pend.nextDueTs - Date.now()) / 60000));
+              C.toast('还有 ' + pend.count + ' 张学习/重学中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
+            } else C.toast('当前条件下没有可学的卡片', 'err');
+          }
         }
         return true;
       }

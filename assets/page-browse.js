@@ -8,7 +8,7 @@
     { k: 'all', label: '全部' }, { k: 'new', label: '新卡' }, { k: 'learn', label: '学习中' }, { k: 'relearn', label: '重学中' },
     { k: 'review', label: '复习中' }, { k: 'due', label: '今日到期' }, { k: 'wrong', label: '错题' }, { k: 'marked', label: '已星标' }, { k: 'suspended', label: '已暂停' }
   ];
-  var SORTS = [['created', '创建时间'], ['due', '到期时间'], ['ease', '难度系数'], ['interval', '当前间隔'], ['lapses', '遗忘次数'], ['state', '状态'], ['front', '正面字母']];
+  var SORTS = [['created', '创建时间'], ['due', '到期时间'], ['ease', '难度系数'], ['interval', '当前间隔'], ['lapses', '遗忘次数'], ['state', '状态'], ['front', '正面文字']];
   var PAGE_SIZES = [20, 50, 100];
 
   var st = { q: '', deckId: 0, state: 'all', tag: '', sort: 'created', desc: true, page: 1, pageSize: 20, selected: {} };

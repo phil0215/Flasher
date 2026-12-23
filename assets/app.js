@@ -44,19 +44,24 @@
   function pageInfo(id) { return PAGES[id] || EXTRA[id] || { label: id, icon: 'info', tab: '' }; }
   function registerPage(id, def) { defs[id] = def; }
 
+  function safeDecodeQueryPart(s) {
+    var raw = String(s == null ? '' : s).replace(/\+/g, ' ');
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
   function parseQuery() {
     var out = {};
-    try {
-      var qs = root.location && root.location.search ? String(root.location.search).replace(/^\?/, '') : '';
-      if (!qs) return out;
-      qs.split('&').forEach(function (kv) {
-        if (!kv) return;
-        var i = kv.indexOf('=');
-        var k = i < 0 ? kv : kv.slice(0, i);
-        var v = i < 0 ? '' : kv.slice(i + 1);
-        out[decodeURIComponent(k.replace(/\+/g, ' '))] = decodeURIComponent(v.replace(/\+/g, ' '));
-      });
-    } catch (e) {}
+    var qs = '';
+    try { qs = root.location && root.location.search ? String(root.location.search).replace(/^\?/, '') : ''; } catch (e) { return out; }
+    if (!qs) return out;
+    qs.split('&').forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf('=');
+      var k = i < 0 ? kv : kv.slice(0, i);
+      var v = i < 0 ? '' : kv.slice(i + 1);
+      // 单个无效百分号编码不应让整条 URL 的其他筛选参数一起失效
+      out[safeDecodeQueryPart(k)] = safeDecodeQueryPart(v);
+    });
     return out;
   }
 

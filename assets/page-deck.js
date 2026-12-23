@@ -57,12 +57,16 @@
       var counts = Store.stateCountsFor(id);
       var kids = Store.childrenOf(id);
       var queue = Store.buildQueue(id, { mode: 'due' });
+      var minEasy = d.graduateInterval + 2;
+      var easyText = d.easyInterval < minEasy
+        ? '轻松间隔 ' + d.easyInterval + ' 天（低于毕业 +2，实际按 ' + minEasy + ' 天执行，建议编辑修正）'
+        : '轻松间隔 ' + d.easyInterval + ' 天';
 
       var head = '<div class="page-head">' +
         '<div>' +
           '<nav class="sub-crumb" aria-label="牌组层级">' + chainHtml(d) + '</nav>' +
           '<h1>' + icon('layers', 22) + ' ' + esc(d.name) + '</h1>' +
-          '<p class="page-desc">每日新卡 ' + d.newPerDay + ' 张 · 每日复习上限 ' + d.revPerDay + ' 张 · 学习步骤 ' + esc(d.steps.join(' / ')) + ' 分钟 · 毕业间隔 ' + d.graduateInterval + ' 天 · 轻松间隔 ' + d.easyInterval + ' 天</p>' +
+          '<p class="page-desc">每日新卡 ' + d.newPerDay + ' 张 · 每日复习上限 ' + d.revPerDay + ' 张 · 学习步骤 ' + esc(d.steps.join(' / ')) + ' 分钟 · 毕业间隔 ' + d.graduateInterval + ' 天 · ' + esc(easyText) + '</p>' +
         '</div>' +
         '<div class="page-actions">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-action="new-card-in-deck" data-deck="' + id + '">' + icon('plus', 15) + ' 新建卡片</button>' +
@@ -121,7 +125,7 @@
       var weakRows = Store.browse({ deckId: id, state: 'wrong', needLastGrade: true, sort: 'lapses', desc: true }).slice(0, 6);
       var weakHtml = '<section class="card"><div class="card-head"><h2>' + icon('wrong', 18) + ' 薄弱卡片</h2><a class="link-more" href="wrong.html?deck=' + id + '">全部错题 ' + icon('chevronRight', 14) + '</a></div>' +
         (weakRows.length === 0
-          ? '<div class="empty-inline">这个牌组暂无错题记录。</div>'
+          ? '<div class="empty-inline">这个牌组暂无在学错题（已暂停卡片不计入）。</div>'
           : '<ul class="mini-list">' + weakRows.map(function (row) {
               return '<li><button class="mini-item" type="button" data-action="open-card" data-card="' + row.card.id + '">' +
                 '<span class="mini-front">' + esc(row.note ? row.note.front : '（笔记已丢失）') + '</span>' +

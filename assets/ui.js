@@ -86,8 +86,8 @@
           '<div class="field"><label for="dkNew">每日新卡上限</label><input id="dkNew" name="newPerDay" type="number" min="0" max="9999" class="input" value="' + data.newPerDay + '"></div>' +
           '<div class="field"><label for="dkRev">每日复习上限</label><input id="dkRev" name="revPerDay" type="number" min="0" max="9999" class="input" value="' + data.revPerDay + '"></div>' +
           '<div class="field"><label for="dkSteps">学习步骤（分钟）</label><input id="dkSteps" name="steps" class="input" value="' + esc(data.steps.join(', ')) + '" placeholder="1, 10" autocomplete="off"><span class="hint">逗号分隔，例如 1, 10</span></div>' +
-          '<div class="field"><label for="dkGrad">毕业间隔（天）</label><input id="dkGrad" name="graduateInterval" type="number" min="1" max="3650" class="input" value="' + data.graduateInterval + '"></div>' +
-          '<div class="field"><label for="dkEasy">轻松间隔（天）</label><input id="dkEasy" name="easyInterval" type="number" min="2" max="3650" class="input" value="' + data.easyInterval + '"></div>' +
+          '<div class="field"><label for="dkGrad">毕业间隔（天）</label><input id="dkGrad" name="graduateInterval" type="number" min="1" max="3648" class="input" value="' + data.graduateInterval + '"><span class="hint">点「良好」毕业后的间隔，最多 3648 天</span></div>' +
+          '<div class="field"><label for="dkEasy">轻松间隔（天）</label><input id="dkEasy" name="easyInterval" type="number" min="3" max="3650" class="input" value="' + data.easyInterval + '"><span class="hint">点「轻松」时使用，至少比毕业间隔多 2 天</span></div>' +
         '</div>' +
         '<p class="form-note">' + (editing ? '修改每日上限只影响之后的学习队列，不会改变已有卡片的复习进度。' : '新建后可以在牌组详情页随时修改这些选项。') + '</p>' +
       '</div>' +
@@ -126,8 +126,14 @@
       graduateInterval: C.clampInt(fval(form, 'graduateInterval'), 1, 3650, 1),
       easyInterval: C.clampInt(fval(form, 'easyInterval'), 2, 3650, 4)
     };
-    if (data.easyInterval < data.graduateInterval) {
-      C.toast('轻松间隔不能小于毕业间隔（' + data.graduateInterval + ' 天）', 'err');
+    if (data.graduateInterval > 3648) {
+      C.toast('毕业间隔最大可设为 3648 天，以便「轻松间隔」保持在上限 3650 天内（至少多 2 天）', 'err');
+      var gradEl = form.elements ? form.elements.graduateInterval : null;
+      if (gradEl && gradEl.focus) { try { gradEl.focus(); } catch (e) {} }
+      return;
+    }
+    if (data.easyInterval < data.graduateInterval + 2) {
+      C.toast('轻松间隔至少要比毕业间隔多 2 天（毕业 ' + data.graduateInterval + ' 天，至少 ' + (data.graduateInterval + 2) + ' 天）', 'err');
       var easyEl = form.elements ? form.elements.easyInterval : null;
       if (easyEl && easyEl.focus) { try { easyEl.focus(); } catch (e) {} }
       return;
