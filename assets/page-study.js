@@ -462,6 +462,8 @@
   root.FApp.registerPage('study', {
     title: '开始学习',
     pickDeck: function () { return st.deckId > 0 ? st.deckId : 0; },
+    // 正在做题时不允许别的标签页的存储同步打断（否则队列/撤销栈会被重绘冲掉）
+    isBusy: function () { return !!(st && st.phase === 'running'); },
     init: function (ctx) {
       clearTimer();
       var mode = ctx.mode && MODES[ctx.mode] ? ctx.mode : 'due';

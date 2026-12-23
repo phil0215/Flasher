@@ -4,6 +4,8 @@
 
   var KEY = 'flasher_web_v1';
   var memory = null;
+  // 最近一次从本机存储读到的 / 写入本机存储的原始文本；用于判断别的标签页是否改过存储（见 Store.syncFromStorage）
+  var lastText = null;
   var loadError = '';
   var saveError = '';
 
@@ -211,6 +213,7 @@
       var raw = null;
       if (typeof localStorage !== 'undefined') raw = localStorage.getItem(KEY);
       if (raw === null) raw = memory;
+      lastText = raw;
       if (!raw) return defaultState();
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.decks) || !Array.isArray(parsed.notes) ||
@@ -236,18 +239,20 @@
       var text = JSON.stringify(state);
       if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, text);
       memory = text;
+      lastText = text;
       saveError = '';
       return true;
     } catch (e) {
       // 存储不可用（隐私模式/超配额）时仍保持内存状态可用
       saveError = (e && e.name ? e.name + '：' : '') + ((e && e.message) ? e.message : '存储不可用');
-      try { memory = JSON.stringify(state); } catch (e2) {}
+      try { memory = JSON.stringify(state); lastText = memory; } catch (e2) {}
       return false;
     }
   }
 
   function getLoadError() { return loadError; }
   function getSaveError() { return saveError; }
+  function getLastText() { return lastText; }
 
   function nextId(state, kind) {
     state.seq[kind] = (state.seq[kind] || 0) + 1;
@@ -567,6 +572,7 @@
     reset: reset,
     seedDemo: seedDemo,
     getLoadError: getLoadError,
-    getSaveError: getSaveError
+    getSaveError: getSaveError,
+    getLastText: getLastText
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -69,6 +69,28 @@
       return ok;
     },
 
+    // 本页内存数据可能落后于本机存储：其他标签页写入（storage 事件）或浏览器后退从 bfcache 恢复（pageshow）。
+    // 只有存储里的原始文本确实变了才重新读取并重算，返回 true 让调用方重绘；没变、或本页刚写入失败（改动只在内存里）时返回 false，不打断用户。
+    syncFromStorage: function () {
+      if (this.lastPersistOk === false) return false;
+      var before = typeof DB.getLastText === 'function' ? DB.getLastText() : null;
+      var now = before;
+      try {
+        if (typeof localStorage !== 'undefined') now = localStorage.getItem(DB.KEY);
+      } catch (e) {
+        return false;
+      }
+      if (now === before) return false;
+      this.state = DB.load();
+      this.storageWarning = '';
+      var loadErr = typeof DB.getLoadError === 'function' ? DB.getLoadError() : '';
+      if (loadErr) {
+        this.storageWarning = '读取本机数据失败：' + loadErr + '。当前显示的是空白数据，原始数据已尽量另存；请先在「设置」里导出/检查备份，再继续保存新内容。';
+      }
+      this.refresh();
+      return true;
+    },
+
     // 重新计算牌组统计与仪表盘数据（各牌组先按自己的每日上限算“今天还能学多少”，再汇总给父牌组）
     refresh: function () {
       var state = this.state;

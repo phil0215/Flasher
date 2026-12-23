@@ -121,6 +121,8 @@
 
   root.FApp.registerPage('stats', {
     title: '学习统计',
+    // 窗口 / 分屏 / 平板旋转改变宽度后按新宽度重排：SVG 柱图重新计算 viewBox 与刻度疏密，窄屏下坐标文字不再被压小
+    rerenderOnResize: true,
     render: function () {
       Store.refresh();
       var empty = Store.totalRevs() === 0;

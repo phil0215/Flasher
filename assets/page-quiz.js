@@ -230,6 +230,8 @@
   root.FApp.registerPage('quiz', {
     title: '随机抽查',
     pickDeck: function () { return q.deckId > 0 ? q.deckId : 0; },
+    // 正在抽查时不允许别的标签页的存储同步打断（否则队列/撤销栈会被重绘冲掉）
+    isBusy: function () { return !!(q && q.phase === 'running'); },
     init: function (ctx) {
       clearTimer();
       var c = parseInt(ctx.count, 10);

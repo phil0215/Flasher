@@ -39,6 +39,11 @@
   var paletteOpen = false;
   var paletteIndex = 0;
   var paletteLastFocus = null;
+  var resizeTimer = 0;
+  var lastWinW = 0;
+  var storageTimer = 0;
+  var syncPending = false;
+  var lastRenderDay = 0;
 
   function $(sel) { return document.querySelector(sel); }
   function pageInfo(id) { return PAGES[id] || EXTRA[id] || { label: id, icon: 'info', tab: '' }; }
@@ -115,6 +120,7 @@
 
   function render() {
     Store.refresh();
+    lastRenderDay = S.today();
     C.applyTheme();
     var info = pageInfo(current);
     var def = defs[current] || null;
@@ -407,6 +413,15 @@
 
   // ---------- 全局事件 ----------
   function onClick(ev) {
+    onClickInner(ev);
+    // 之前因做题中 / 焦点还在输入控件而跳过的同步：用户点了这一下，条件可能已解除。
+    // 放到下一拍再检查，等这次点击的默认行为（链接跳转、表单提交）先走完，避免把刚要用的节点重绘掉。
+    if (syncPending && root.setTimeout) {
+      root.setTimeout(function () { if (syncPending) resyncIfChanged(); }, 0);
+    }
+  }
+
+  function onClickInner(ev) {
     var t = ev.target;
     if (!t || !t.closest) return;
     // 命令面板
@@ -523,12 +538,77 @@
     }
   }
 
+  // ---------- 本机存储同步（多标签页 / 浏览器后退从 bfcache 恢复） ----------
+  // 统一走 Store.syncFromStorage()：只有本机存储内容确实变了才重绘，没变不动。
+  // 只有两种情况下让路（记为 pending，等下一次点击再补）：正在做题（队列/撤销栈不能被打断）、
+  // 焦点还在主视图的输入控件里（不能让人正在敲的字失焦）。
+  function resyncIfChanged() {
+    if (currentDef && currentDef.isBusy && currentDef.isBusy()) { syncPending = true; return false; }
+    // 只在「焦点还在主视图的输入控件里」时让路：重绘 #view 不能让用户正在敲的搜索词 / 设置项失焦。
+    // 弹窗与抽屉挂在 #modalRoot / #drawerRoot，重绘 #view 不会动到里面已填的内容，
+    // 所以弹窗开着也照常同步：这样随后点保存时写进去的就是最新数据，不会把别的标签页刚写入的记录覆盖掉。
+    var view = document.getElementById('view');
+    var ae = document.activeElement;
+    if (view && ae && view.contains(ae) && ae.tagName && /^(INPUT|TEXTAREA|SELECT)$/i.test(String(ae.tagName))) { syncPending = true; return false; }
+    syncPending = false;
+    if (!Store.syncFromStorage()) return false;
+    rerender(true);
+    return true;
+  }
+
+  function onStorageEvent(ev) {
+    if (ev && ev.key !== null && ev.key !== root.FDB.KEY) return;
+    try { if (ev && ev.storageArea && root.localStorage && ev.storageArea !== root.localStorage) return; } catch (e) {}
+    // 另一个标签页连续保存多次（批量操作）时合并成一次：等它安静 120ms 再读，保证读到的是最后一次写入
+    if (storageTimer) { try { root.clearTimeout(storageTimer); } catch (e2) {} }
+    storageTimer = root.setTimeout(function () {
+      storageTimer = 0;
+      if (resyncIfChanged()) C.toast('已同步其他标签页的数据更改', 'ok');
+    }, 120);
+  }
+
+  function onPageShow(ev) {
+    if (ev && ev.persisted) resyncIfChanged();
+  }
+
+  // 切回前台（visibilitychange）：平板分屏切走再切回时数据可能已被其他标签页改过（走同步）；
+  // 页面挂了一夜已经跨天时「今日已学 / 今日待学 / 连续打卡」要按新的一天重算，不能还停在昨天的数字。
+  function onVisibilityChange() {
+    if (document.visibilityState !== 'visible') return;
+    if (resyncIfChanged()) return;
+    if (currentDef && currentDef.isBusy && currentDef.isBusy()) return;
+    if (S.today() !== lastRenderDay) rerender(true);
+  }
+
+  // ---------- 窗口尺寸变化（拖动窗口 / 分屏 / 平板旋转） ----------
+  // 只对声明了 rerenderOnResize 的页面做防抖重排：统计页的 SVG 柱图按新宽度重新计算 viewBox，
+  // 窄屏/分屏后坐标文字不会再被整体缩小到看不清；宽度变化不足 8px（如滚动条出现）不打扰。
+  function onWindowResize() {
+    if (resizeTimer) { try { root.clearTimeout(resizeTimer); } catch (e) {} }
+    resizeTimer = root.setTimeout(function () {
+      resizeTimer = 0;
+      var w = root.innerWidth || 0;
+      if (Math.abs(w - lastWinW) < 8) return;
+      lastWinW = w;
+      if (!currentDef) return;
+      if (currentDef.rerenderOnResize) rerender(true);
+      else if (currentDef.onResize) { try { currentDef.onResize(w); } catch (e2) {} }
+    }, 140);
+  }
+
   function bindGlobal() {
     document.addEventListener('click', onClick);
     document.addEventListener('submit', onSubmit);
     document.addEventListener('input', onInput);
     document.addEventListener('change', onChange);
     document.addEventListener('keydown', onKeydown);
+    if (root.addEventListener) {
+      root.addEventListener('resize', onWindowResize);
+      root.addEventListener('orientationchange', onWindowResize);
+      root.addEventListener('storage', onStorageEvent);
+      root.addEventListener('pageshow', onPageShow);
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
     if (root.matchMedia) {
       try {
         var mq = root.matchMedia('(prefers-color-scheme: dark)');
@@ -545,6 +625,7 @@
 
   function boot() {
     Store.init();
+    lastWinW = root.innerWidth || 0;
     var pageId = '';
     try { pageId = (document.body && document.body.getAttribute('data-page')) || ''; } catch (e) {}
     current = defs[pageId] ? pageId : (defs.home ? 'home' : pageId);
