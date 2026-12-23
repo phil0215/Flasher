@@ -996,8 +996,11 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
 
 @media (max-width: 760px) {
   .page-stats .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* 窗格较窄（平板分屏 / 平行视界 / 鸿蒙 PC 自由窗口 / 手机）时，复习记录改为卡片行：
-     表格 min-width:700 在 641–740 宽会出现表内横向滚动，牌组 / 评分后间隔 / 用时也看不全，所以把卡片化断点从 640 提到 760 */
+}
+
+@media (max-width: 960px) {
+  /* 复习记录：表格 min-width:700 —— 平板竖屏 721–1024 常驻侧栏 204px 后正文只有 ~480–700px（761 宽时缺口达 181px），
+     641–740 的窄窗同样放不下，会出现表内横向滚动且牌组 / 评分后间隔 / 用时看不全。所以 ≤960 统一改为卡片行，≥961 才用表格 */
   .history-table-wrap { overflow-x: visible; background: transparent; border: none; border-radius: 0; }
   .history-table { min-width: 0; display: block; }
   .history-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
