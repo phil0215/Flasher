@@ -508,9 +508,11 @@
     if (mrOpen && mrOpen.innerHTML) return;
     var drOpen = document.getElementById('drawerRoot');
     if (drOpen && drOpen.innerHTML) return;
-    // 焦点在按钮/链接等交互控件上时，把 Space/Enter 等按键留给控件本身，避免被页面快捷键抢走
+    // 焦点在按钮 / 链接等交互控件上时，只把 Space / Enter 留给控件本身；
+    // 数字评分、Z 撤销、/ 搜索等页面快捷键仍应生效，否则点一次星标或撤销后整个键盘流就被卡死。
     var interactive = !!(t && t.closest && t.closest('button, a[href], summary, [role="button"], [role="link"], [contenteditable="true"]'));
-    if (interactive) return;
+    var activationKey = ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space' || ev.key === 'Enter';
+    if (interactive && activationKey) return;
     if (currentDef && currentDef.onKeydown) {
       var handled = currentDef.onKeydown(ev);
       if (handled === true) { if (ev.preventDefault) ev.preventDefault(); return; }

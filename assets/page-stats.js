@@ -71,8 +71,8 @@
     var f = Store.forecast(14);
     var labels = f.map(function (_, i) { return i === 0 ? '今天' : (i === 1 ? '明天' : (i === 2 ? '后天' : '+' + i)); });
     var sum = f.reduce(function (a, b) { return a + b; }, 0);
-    return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 到期预测</h2><span class="card-hint" title="只统计当前处于复习阶段的卡片，不含新卡与学习中">仅复习卡 · 共 ' + sum + ' 张</span></div>' +
-      FCharts.bars(f, labels, { height: 160, showValues: true, highlight: 0, unit: ' 张', ariaLabel: '未来 14 天每日到期的复习卡数量（不含新卡与学习中）', emptyText: '未来 14 天没有到期的复习卡' }) +
+    return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 到期预测</h2><span class="card-hint" title="只统计未暂停、当前处于复习阶段的卡片，不含新卡、学习中与已暂停；今天一栏包含已逾期的复习卡" aria-label="到期预测口径：只统计未暂停、当前处于复习阶段的卡片，不含新卡、学习中与已暂停；今天一栏包含已逾期的复习卡">仅复习卡 · 共 ' + sum + ' 张</span></div>' +
+      FCharts.bars(f, labels, { height: 160, showValues: true, highlight: 0, unit: ' 张', ariaLabel: '未来 14 天每日到期的未暂停复习卡数量（不含新卡、学习中与已暂停，今天包含已逾期卡）', emptyText: '未来 14 天没有到期的复习卡' }) +
       '</section>';
   }
 

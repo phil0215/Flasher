@@ -539,7 +539,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .study-top-right { margin-left: auto; }
 .study-top-right .btn { padding: 6px 9px; }
 .study-deck { font-size: 13px; font-weight: 600; color: var(--text-2); text-decoration: none; }
-.study-deck:hover { color: var(--primary-ink); }
+a.study-deck:hover { color: var(--primary-ink); }
 .study-progress-text { font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .study-progress-text b { font-size: 18px; color: var(--text); }
 .study-timer {
@@ -829,7 +829,8 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .hm-body { display: flex; gap: 5px; align-items: stretch; }
 .hm-days { display: grid; grid-template-rows: repeat(7, 1fr); gap: 2px; font-size: 9px; color: var(--text-3); line-height: 1; }
 .hm-days span { display: flex; align-items: center; justify-content: center; }
-.hm-grid { flex: 1; display: grid; gap: 2px; min-width: 0; }
+/* 列 = 周（周一 → 周日），行 = 星期几：必须按列优先填充，否则整张热力图会按行横着排错 */
+.hm-grid { flex: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); gap: 2px; min-width: 0; }
 .hm-cell { display: block; width: 100%; aspect-ratio: 1 / 1; min-width: 0; border-radius: 2.5px; background: var(--ring-bg); }
 .hm-cell.hm-pad { background: transparent; }
 .hm-cell.lv1 { background: rgba(var(--primary-rgb), .25); }

@@ -31,6 +31,14 @@
     }
   }
 
+  // 星标、撤销、关闭弹窗后把焦点还给主视图，避免 Space 再次触发刚才的按钮而不是显示答案
+  function focusMain() {
+    var v = document.getElementById('view');
+    if (v && v.focus) {
+      try { v.focus({ preventScroll: true }); } catch (e) { try { v.focus(); } catch (e2) {} }
+    }
+  }
+
   function isNoSched() {
     return !!(st.noSchedule || st.mode === 'cram' || st.mode === 'random');
   }
@@ -193,6 +201,7 @@
     }
     C.toastSaved(Store.lastPersistOk !== false, '已撤销上一张评分', '已撤销上一张评分，但写入本机存储失败，刷新后这次评分可能仍在；请先导出备份');
     root.FApp.rerender(true);
+    focusMain();
   }
 
   function computeSummary() {
@@ -237,6 +246,7 @@
       title: '结束本次学习？',
       message: '已完成的 ' + st.results.length + ' 次评分会保留，未完成的不记录。',
       okText: '结束并查看小结', cancelText: '继续学习',
+      returnFocusSelector: '#view',
       onOk: function () { finish('exit'); }
     });
   }
@@ -255,7 +265,7 @@
       }).join('') + '</div>' +
       '<p class="hint">按顺序作答；已评分的卡片可以通过「撤销」回退，学习中未到期的卡片会自动排到队尾。</p>' +
       '</div>';
-    C.openModal(html, { small: true });
+    C.openModal(html, { small: true, returnFocusSelector: '#view' });
   }
 
   function openTrail() {
@@ -270,7 +280,7 @@
             return '<li>' + FUI.gradePill(r.grade) + '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span><span class="trail-meta">间隔 ' + esc(FUI.intervalAfterText(r)) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
           }).join('') + '</ol>') +
       '</div>';
-    C.openModal(html, { small: true });
+    C.openModal(html, { small: true, returnFocusSelector: '#view' });
   }
 
   // ---------- 渲染：设置 ----------
@@ -353,14 +363,16 @@
     var hkeys = ['1', '2', '3', '4'];
 
     var gradesHtml = '<div class="grade-row">' + [0, 1, 2, 3].map(function (g) {
-      return '<button class="grade-btn g-' + g + '" type="button" data-action="study-grade" data-grade="' + g + '" aria-label="' + names[g] + '，下次 ' + esc(prev[g]) + '">' +
-        '<span class="grade-name">' + names[g] + '</span><span class="grade-when">' + esc(prev[g]) + '</span><kbd>' + hkeys[g] + '</kbd></button>';
+      var whenTxt = noSched ? '不改调度' : prev[g];
+      var ariaTxt = noSched ? (names[g] + '，仅本轮练习，不改调度') : (names[g] + '，下次 ' + prev[g]);
+      return '<button class="grade-btn g-' + g + '" type="button" data-action="study-grade" data-grade="' + g + '" aria-label="' + esc(ariaTxt) + '">' +
+        '<span class="grade-name">' + names[g] + '</span><span class="grade-when">' + esc(whenTxt) + '</span><kbd>' + hkeys[g] + '</kbd></button>';
     }).join('') + '</div>';
 
     return '<div class="page page-study page-study-run">' +
       '<div class="study-top card">' +
         '<div class="study-top-left"><span class="pill mode-pill">' + esc(modeLabel) + '</span>' +
-          (deck ? '<a class="study-deck" href="deck.html?id=' + deck.id + '">' + esc(deck.name) + '</a>' : '') + '</div>' +
+          (deck ? '<span class="study-deck">' + esc(deck.name) + '</span>' : '') + '</div>' +
         '<div class="study-progress-text"><b>' + pos + '</b> / ' + total + '</div>' +
         '<div class="study-top-right">' +
           '<span class="study-timer" id="studyTimer">' + esc(timerText()) + '</span>' +
@@ -514,6 +526,7 @@
           var on = Store.toggleMark(c.id);
           C.toastSaved(Store.lastPersistOk !== false, on ? '已加星标' : '已取消星标', '星标只保留在当前页面，写入本机存储失败，刷新后会恢复原状态；请先导出备份');
           root.FApp.rerender(true);
+          focusMain();
         }
         return true;
       }

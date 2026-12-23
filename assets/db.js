@@ -468,6 +468,7 @@
 
     var intervals = [1, 2, 3, 4, 6, 8, 12, 18, 25, 40];
     var cardIds = [];
+    var demoCards = [];
     DEMO_NOTES.forEach(function (row, i) {
       var nid = nextId(state, 'note');
       var cid = nextId(state, 'card');
@@ -510,6 +511,7 @@
         card.dueTs = 0;
       }
       state.cards.push(card);
+      demoCards.push(card);
       cardIds.push(cid);
     });
     // 星标 3 张
@@ -522,8 +524,9 @@
     var noon = new Date();
     noon.setHours(12, 0, 0, 0);
     var noonToday = noon.getTime();
-    var pool = state.cards.filter(function (c) { return c.state !== S.STATE_NEW; });
-    if (pool.length === 0) pool = state.cards;
+    // 只给本次示例卡片生成历史记录，绝不能让示例复习记录污染用户已有卡片（否则错题页与统计会被改写）
+    var pool = demoCards.filter(function (c) { return c.state !== S.STATE_NEW; });
+    if (pool.length === 0) pool = demoCards;
     var grades = [0, 0, 1, 1, 2, 2, 2, 2, 2, 3, 3];
     var addedRev = 0;
     for (var day = t - 20; day <= t; day++) {

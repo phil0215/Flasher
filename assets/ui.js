@@ -256,6 +256,8 @@
     var deck = vm.deck;
     var stepText = c.state === S.STATE_NEW ? '未开始'
       : ((c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) ? ('第 ' + (c.step + 1) + ' 步') : '已完成');
+    var trailCount = Math.min(12, Store.revlogOfCard(cardId, 12).length);
+    var trailHead = trailCount > 0 ? '最近 ' + trailCount + ' 次' : '暂无记录';
     return '<div class="drawer-head"><div><span class="eyebrow">卡片 #' + c.id + '</span><h2 class="drawer-title">' + esc(vm.front || '（空白正面）') + '</h2></div>' +
         '<button class="icon-btn" type="button" data-drawer-close aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="drawer-body">' +
@@ -275,7 +277,7 @@
           '<div><span>首次学习</span><b>' + (c.firstDay > 0 ? esc(C.fmtMonthDay(c.firstDay)) : '—') + '</b></div>' +
           '<div><span>上次学习</span><b>' + (c.lastDay > 0 ? esc(C.fmtMonthDay(c.lastDay)) : '—') + '</b></div>' +
         '</div>' +
-        '<div class="drawer-section"><h3>做题轨迹 <small>最近 ' + Math.min(12, Store.revlogOfCard(cardId, 12).length) + ' 次</small></h3>' + trailHtml(cardId) + '</div>' +
+        '<div class="drawer-section"><h3>做题轨迹 <small>' + trailHead + '</small></h3>' + trailHtml(cardId) + '</div>' +
       '</div>' +
       '<div class="drawer-foot">' +
         '<button class="btn btn-ghost btn-sm" type="button" data-drawer-action="edit">' + icon('edit', 15) + ' 编辑</button>' +

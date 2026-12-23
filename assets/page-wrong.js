@@ -82,9 +82,9 @@
       var toolbar = '<div class="list-toolbar card">' +
         '<span class="toolbar-title">排序</span>' +
         '<div class="chip-row">' +
-          '<button class="filter-chip' + (st.sort === 'lapses' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="lapses">遗忘次数最多</button>' +
-          '<button class="filter-chip' + (st.sort === 'recent' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="recent">最近出错</button>' +
-          '<button class="filter-chip' + (st.sort === 'elapsed' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="elapsed">最近用时最长</button>' +
+          '<button class="filter-chip' + (st.sort === 'lapses' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="lapses" aria-pressed="' + (st.sort === 'lapses') + '">遗忘次数最多</button>' +
+          '<button class="filter-chip' + (st.sort === 'recent' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="recent" aria-pressed="' + (st.sort === 'recent') + '">最近出错</button>' +
+          '<button class="filter-chip' + (st.sort === 'elapsed' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="elapsed" aria-pressed="' + (st.sort === 'elapsed') + '">最近用时最长</button>' +
         '</div>' +
       '</div>';
 

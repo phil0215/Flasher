@@ -528,7 +528,8 @@
         var d = cardDeck[r.cardId];
         if (d !== undefined && idset[d]) reviewToday[d] = (reviewToday[d] || 0) + 1;
       });
-      var newOrderRandom = o.order === 'random' || state.settings.newOrder === 'random';
+      // 学习页显式选了「按创建顺序」时必须覆盖全局「随机」设置，反之才回落到全局默认
+      var newOrderRandom = o.order === 'random' ? true : (o.order === 'created' ? false : state.settings.newOrder === 'random');
 
       if (mode === 'new') {
         var newByDeck = {};

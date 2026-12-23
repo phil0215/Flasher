@@ -332,6 +332,7 @@
   // ---------- 弹窗 / 抽屉 ----------
   var confirmCb = null;
   var lastModalFocus = null;
+  var modalReturnSelector = null;
   var lastDrawerFocus = null;
   var FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -388,7 +389,8 @@
     opts = opts || {};
     var mr = document.getElementById('modalRoot');
     if (!mr) return;
-    if (!mr.innerHTML) lastModalFocus = document.activeElement;
+    if (!mr.innerHTML) { lastModalFocus = document.activeElement; modalReturnSelector = null; }
+    if (opts.returnFocusSelector) modalReturnSelector = opts.returnFocusSelector;
     mr.innerHTML = '<div class="modal-mask" data-modal-mask><div class="modal' + (opts.wide ? ' modal-wide' : '') + (opts.small ? ' modal-sm' : '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
     var modal = mr.querySelector('.modal');
     if (modal) {
@@ -407,6 +409,15 @@
     document.documentElement.classList.remove('has-modal');
     confirmCb = null;
     var prev = lastModalFocus; lastModalFocus = null;
+    var afterSel = modalReturnSelector; modalReturnSelector = null;
+    if (afterSel) {
+      var afterEl = null;
+      try { afterEl = document.querySelector(afterSel); } catch (e) {}
+      if (afterEl && afterEl.focus) {
+        try { afterEl.focus({ preventScroll: true }); } catch (e) { try { afterEl.focus(); } catch (e2) {} }
+        return;
+      }
+    }
     restoreFocus(prev);
   }
   function openConfirm(opts) {
@@ -416,7 +427,7 @@
       '<div class="modal-body"><p class="confirm-msg">' + (opts.html || esc(opts.message || '')) + '</p></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>' + esc(opts.cancelText || '取消') + '</button>' +
       '<button class="btn ' + (opts.danger ? 'btn-danger' : 'btn-primary') + '" type="button" data-modal-ok>' + esc(opts.okText || '确定') + '</button></div>',
-      { small: true, focusSelector: opts.danger ? '.modal-foot .btn-ghost[data-modal-close]' : '[data-modal-ok]' }
+      { small: true, focusSelector: opts.danger ? '.modal-foot .btn-ghost[data-modal-close]' : '[data-modal-ok]', returnFocusSelector: opts.returnFocusSelector }
     );
   }
   function runConfirm() {

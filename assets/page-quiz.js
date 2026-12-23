@@ -11,6 +11,14 @@
     if (qTimerId) { try { root.clearInterval(qTimerId); } catch (e) {} qTimerId = 0; }
   }
 
+  // 撤销或关闭退出确认后把焦点还给主视图，避免 Space 再次触发按钮而不是翻面
+  function focusMain() {
+    var v = document.getElementById('view');
+    if (v && v.focus) {
+      try { v.focus({ preventScroll: true }); } catch (e) { try { v.focus(); } catch (e2) {} }
+    }
+  }
+
   function startTimer() {
     clearTimer();
     if (root.setInterval) qTimerId = root.setInterval(function () {
@@ -82,6 +90,7 @@
       title: '结束本次抽查？',
       message: '已完成 ' + q.results.length + ' / ' + q.queue.length + ' 题；剩下 ' + left + ' 题不会记录，也不会进入错题清单。',
       okText: '结束并查看结果', cancelText: '继续抽查',
+      returnFocusSelector: '#view',
       onOk: function () { finish('exit'); }
     });
   }
@@ -106,6 +115,7 @@
     if (fromSummary) startTimer();
     C.toast('已撤销上一题');
     root.FApp.rerender(true);
+    focusMain();
   }
 
   function renderSetup() {
@@ -148,7 +158,7 @@
     return '<div class="page page-quiz page-quiz-run">' +
       '<div class="study-top card">' +
         '<div class="study-top-left"><span class="pill mode-pill">' + (q.fromWrong ? '错题重做' : '随机抽查') + '</span>' +
-          (vm.deck ? '<a class="study-deck" href="deck.html?id=' + vm.deck.id + '">' + esc(vm.deck.name) + '</a>' : '') + '</div>' +
+          (vm.deck ? '<span class="study-deck">' + esc(vm.deck.name) + '</span>' : '') + '</div>' +
         '<div class="study-progress-text"><b>' + pos + '</b> / ' + total + '</div>' +
         '<div class="study-top-right">' +
           '<span class="study-timer" id="quizTimer">' + esc(timerText()) + '</span>' +
@@ -282,7 +292,12 @@
         if (ev.key === 'z' || ev.key === 'Z') { undo(); return true; }
         if (ev.key === 'Enter') {
           var wrong = q.results.filter(function (r) { return !r.ok; });
-          if (wrong.length > 0) redoWrong(); else { var ids = drawQueue(); if (ids.length > 0) start(ids, false); }
+          if (wrong.length > 0) redoWrong();
+          else {
+            var ids = drawQueue();
+            if (ids.length > 0) start(ids, false);
+            else C.toast('没有可抽查的卡片', 'err');
+          }
           return true;
         }
       }
