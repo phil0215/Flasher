@@ -11,7 +11,8 @@
   function chainHtml(deck) {
     var parts = [], cur = deck, guard = 0;
     while (cur && guard < 16) { parts.unshift(cur); cur = cur.parentId > 0 ? Store.getDeck(cur.parentId) : null; guard++; }
-    return parts.map(function (d, i) {
+    // 面包屑从「全部牌组」起头：顶层牌组不会再出现「小字牌组名 + 大标题牌组名」重复两遍
+    return '<a href="decks.html">全部牌组</a><span class="crumb-sep">›</span>' + parts.map(function (d, i) {
       if (i === parts.length - 1) return '<span>' + esc(d.name) + '</span>';
       return '<a href="deck.html?id=' + d.id + '">' + esc(d.name) + '</a><span class="crumb-sep">›</span>';
     }).join('');

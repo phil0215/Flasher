@@ -385,7 +385,11 @@
     var deckName = {};
     state.decks.forEach(function (d) { deckName[d.id] = d.name; });
     var lines = ['牌组,正面,背面,标签,创建时间'];
+    // 只导出仍有关联卡片的笔记（与标签统计 / 导入清洗口径一致，跳过历史遗留的孤儿笔记）
+    var liveNotes = {};
+    state.cards.forEach(function (c) { if (c.noteId > 0) liveNotes[c.noteId] = true; });
     state.notes.forEach(function (n) {
+      if (!liveNotes[n.id]) return;
       var date = new Date(n.created);
       var ds = date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2);
       lines.push([csvCell(deckName[n.deckId] || ''), csvCell(n.front), csvCell(n.back), csvCell(n.tags), ds].join(','));

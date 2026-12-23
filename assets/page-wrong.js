@@ -69,11 +69,13 @@
         '</div>' +
       '</div>';
 
+      // 2–4 号 KPI 都只统计在学错题（all 不含已暂停）：有已暂停错题时在说明里写明口径，避免与「全部错题」混淆
+      var pausedNote = paused.length > 0 ? ' · 不含已暂停' : '';
       var tiles = [
         { label: '在学错题', value: all.length, sub: paused.length > 0 ? ('不含已暂停（全部 ' + (all.length + paused.length) + ' 张）') : '含所有子牌组', cls: all.length > 0 ? 'hot' : '' },
-        { label: '最近评为「重来」', value: hardCount, sub: '最近一次评分是重来', cls: '' },
-        { label: '平均遗忘次数', value: all.length ? (sumLapses / all.length).toFixed(1) : '0', sub: '次 / 张', cls: '' },
-        { label: '最高遗忘次数', value: maxLapses, sub: '次', cls: '' }
+        { label: '最近评为「重来」', value: hardCount, sub: '最近一次评分是重来' + pausedNote, cls: '' },
+        { label: '平均遗忘次数', value: all.length ? (sumLapses / all.length).toFixed(1) : '0', sub: '次 / 张' + pausedNote, cls: '' },
+        { label: '最高遗忘次数', value: maxLapses, sub: '次' + pausedNote, cls: '' }
       ];
       var stats = '<section class="stat-grid stat-grid-4">' + tiles.map(function (t) {
         return '<div class="stat-tile' + (t.cls ? ' ' + t.cls : '') + '"><div class="stat-body"><span class="stat-label">' + esc(t.label) + '</span><b class="stat-value">' + esc(String(t.value)) + '</b><small class="stat-sub">' + esc(t.sub) + '</small></div></div>';

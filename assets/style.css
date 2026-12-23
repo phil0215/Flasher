@@ -143,6 +143,11 @@ kbd {
   border-right: 1px solid var(--border);
   overflow-y: auto; z-index: 45;
 }
+/* 平板 / 手机浏览器动态视口：地址栏收起展开时用 dvh 兜底，100vh 会把侧栏底部「收起侧栏」裁到屏幕外 */
+@supports (height: 100dvh) {
+  body, .app, .shell { min-height: 100dvh; }
+  .rail { height: 100dvh; }
+}
 .brand {
   display: flex; align-items: center; gap: 10px;
   padding: 4px 6px 12px; text-decoration: none; color: inherit;
@@ -403,6 +408,8 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .home-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 .onboarding .onboard-demo { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
+/* 首页空态「载入示例数据」按钮文案较长：窄屏（≤360）允许折行，不再把 320px 屏撑出横向滚动 */
+.onboarding .onboard-demo .btn { max-width: 100%; height: auto; white-space: normal; text-align: left; line-height: 1.35; }
 .steps-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .steps-list li { display: flex; gap: 12px; align-items: flex-start; }
 .step-num {
@@ -1054,7 +1061,9 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .link-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
   .link-more { min-height: 44px; padding: 10px 0; }
   .mini-item { min-height: 44px; }
-  .crumb a { display: inline-flex; align-items: center; min-height: 44px; padding: 12px 2px; margin: -12px -2px; }
+  /* 窄屏顶栏只显示当前页名：隐藏「星卡片 ›」前缀，长标题不再被挤成「学…」 */
+  .crumb a, .crumb-sep { display: none; }
+  .crumb { font-size: 15px; }
   .help-section summary { min-height: 44px; display: flex; align-items: center; }
   .deck-name { min-height: 44px; justify-content: center; }
   .help-toc-links a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; margin: 0 -4px; }
