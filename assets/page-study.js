@@ -396,8 +396,8 @@
           ? '<div class="study-face back"><span class="face-tag">背面</span><div class="study-text">' + C.nl2br(vm.back || '（空白背面）') + '</div></div>' + gradesHtml
           : '<div class="reveal-row"><button class="btn btn-primary btn-lg" type="button" data-action="study-reveal">' + icon('eye', 18) + ' 显示答案 <kbd>Space</kbd></button></div>') +
       '</article>' +
-      '<p class="study-keys">快捷键：<kbd>Space</kbd> 显示答案 · <kbd>1</kbd> 重来 · <kbd>2</kbd> 困难 · <kbd>3</kbd> 良好 · <kbd>4</kbd> 轻松 · <kbd>Z</kbd> 撤销 · <kbd>Esc</kbd> 退出' +
-        (noSched ? ' · 当前模式不改调度、不写复习记录' : '') + '</p>' +
+      '<p class="study-keys' + (noSched ? ' has-note' : '') + '"><span class="study-keys-kb">快捷键：<kbd>Space</kbd> 显示答案 · <kbd>1</kbd> 重来 · <kbd>2</kbd> 困难 · <kbd>3</kbd> 良好 · <kbd>4</kbd> 轻松 · <kbd>Z</kbd> 撤销 · <kbd>Esc</kbd> 退出</span>' +
+        (noSched ? '<span class="study-keys-sep" aria-hidden="true"> · </span><span class="study-keys-note">当前模式不改调度、不写复习记录</span>' : '') + '</p>' +
       '</div>';
   }
 

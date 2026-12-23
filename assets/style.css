@@ -1098,6 +1098,14 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   /* 牌组详情面包屑与卡片抽屉里的牌组链接原来只有 ~17–19px 高，手机上几乎点不中 */
   .sub-crumb a, .meta-grid a { display: inline-block; max-width: 100%; min-height: 44px; line-height: 22px; padding: 11px 0; overflow-wrap: anywhere; }
   .skip-link { min-height: 44px; }
+  /* 触屏没有物理键盘：隐藏 Space / 1–4 / Z / Esc 等键盘提示与命令面板键盘脚注，把空间还给卡片；学习模式的「不改调度」提示保留 */
+  .btn kbd, .grade-btn kbd, .pal-foot { display: none; }
+  .study-top-right .btn { min-width: 44px; justify-content: center; }
+  .study-keys-kb, .study-keys-sep { display: none; }
+  .study-keys:not(.has-note) { display: none; }
+  /* 命令面板关闭键原来只有 33×21 且写着电脑键名 Esc；触屏上改成 44×44 的「关闭」 */
+  .pal-close { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 9px; font-size: 0; white-space: nowrap; }
+  .pal-close::after { content: '关闭'; font-size: 12px; line-height: 1; }
   .row-check-hit { width: 44px; height: 44px; margin: -8px -8px -8px -12px; }
   .row-check { width: 24px; height: 24px; border-radius: 7px; }
   .row-check:checked::after { left: 7px; top: 3px; width: 6px; height: 12px; }

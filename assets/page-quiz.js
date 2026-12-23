@@ -178,7 +178,7 @@
             '</div>'
           : '<div class="reveal-row"><button class="btn btn-primary btn-lg" type="button" data-action="quiz-reveal">' + icon('eye', 18) + ' 显示答案 <kbd>Space</kbd></button></div>') +
       '</article>' +
-      '<p class="study-keys">快捷键：<kbd>Space</kbd> 显示答案 · <kbd>1</kbd> 不会 · <kbd>2</kbd> 会 · <kbd>Z</kbd> 撤销 · <kbd>Esc</kbd> 退出</p>' +
+      '<p class="study-keys"><span class="study-keys-kb">快捷键：<kbd>Space</kbd> 显示答案 · <kbd>1</kbd> 不会 · <kbd>2</kbd> 会 · <kbd>Z</kbd> 撤销 · <kbd>Esc</kbd> 退出</span></p>' +
       '</div>';
   }
 
