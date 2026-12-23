@@ -508,6 +508,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 
 .sub-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 12.5px; color: var(--text-3); margin-bottom: 4px; }
 .sub-crumb a { color: var(--primary-ink); text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+.sub-crumb > span:not(.crumb-sep) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
 .quick-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 /* 牌组详情固定 6 个快捷入口：≥1401 宽屏 6 格一行（每格 184px）→ 1025–1400 三列两行 →
    ≤1024（平板常驻 204px 侧栏后正文只有 480–780px）改 auto-fit 220px：能用 3 列就 3 列，放不下自动落 2 列 / 1 列，说明文字不被省略号截断 */
@@ -538,9 +539,10 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .subdeck {
   display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
   border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2);
-  text-decoration: none; color: inherit;
+  text-decoration: none; color: inherit; min-width: 0;
 }
 .subdeck:hover { border-color: var(--primary); }
+.subdeck b, .subdeck small { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
 .subdeck b { font-size: 14px; }
 .subdeck small { font-size: 12px; color: var(--text-3); }
 .two-col + .card { margin-top: 16px; }
