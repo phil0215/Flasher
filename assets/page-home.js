@@ -21,9 +21,15 @@
     return '晚上好';
   }
 
+  function allCardsCount() { return Store.state.cards.length; }
+  function allSuspended() { return allCardsCount() > 0 && Store.totalCards === 0; }
+
   function greetingText() {
-    if (Store.totalCards === 0) return '从第一张卡片开始';
+    if (allCardsCount() === 0) return '从第一张卡片开始';
+    if (allSuspended()) return '所有卡片都暂停了';
     if (Store.todayDue > 0) return '今天还有 <b>' + Store.todayDue + '</b> 张待学';
+    var pend = Store.learningPending ? Store.learningPending(0, '') : { count: 0 };
+    if (pend.count > 0) return '暂时没有到期的卡片';
     if (Store.todayRevDone > 0) return '今天的到期卡片已全部学完';
     return '今天还没有学习任务';
   }
@@ -58,8 +64,16 @@
     var total = queue.length;
     var body;
     if (total === 0) {
-      body = '<div class="empty-inline">今天没有到期的卡片。<br>可以去「随机抽查」巩固，或到「牌组」里添加新卡片。</div>' +
-        '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="quiz.html">' + icon('shuffle', 15) + ' 随机抽查</a><a class="btn btn-ghost btn-sm" href="browse.html">浏览卡片</a></div>';
+      if (allSuspended()) {
+        body = '<div class="empty-inline">当前 ' + allCardsCount() + ' 张卡片全部处于暂停状态，所以没有可学的卡片。<br>到「卡片浏览」里恢复后，就能继续学习。</div>' +
+          '<div class="card-actions"><a class="btn btn-primary btn-sm" href="browse.html?state=suspended">' + icon('cards', 15) + ' 查看已暂停卡片</a></div>';
+      } else {
+        var pend = Store.learningPending ? Store.learningPending(0, '') : { count: 0, nextDueTs: 0 };
+        var wait = pend.nextDueTs ? Math.max(1, Math.ceil((pend.nextDueTs - Date.now()) / 60000)) : 0;
+        var waitLine = pend.count > 0 ? ('还有 ' + pend.count + ' 张学习中的卡片没到时间，最早约 ' + wait + ' 分钟后再来。') : '';
+        body = '<div class="empty-inline">' + (waitLine || '今天没有到期的卡片。') + '<br>' + (waitLine ? '也可以先' : '可以') + '去「随机抽查」巩固，或到「牌组」里添加新卡片。</div>' +
+          '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="quiz.html">' + icon('shuffle', 15) + ' 随机抽查</a><a class="btn btn-ghost btn-sm" href="browse.html">浏览卡片</a></div>';
+      }
     } else {
       body = '<div class="queue-total"><b>' + total + '</b><span>张待学</span></div>' +
         '<ul class="queue-breakdown">' +
@@ -75,14 +89,14 @@
   function renderDeckOverview() {
     var roots = Store.decksVM.filter(function (vm) { return vm.deck.parentId <= 0 || !Store.getDeck(vm.deck.parentId); });
     if (roots.length === 0) return '';
-    roots.sort(function (a, b) { return (b.due - a.due) || (b.total - a.total) || (a.deck.id - b.deck.id); });
+    roots.sort(function (a, b) { return (b.due - a.due) || (b.totalAll - a.totalAll) || (a.deck.id - b.deck.id); });
     return '<section class="card"><div class="card-head"><h2>' + icon('layers', 18) + ' 牌组概览</h2><a class="link-more" href="decks.html">全部牌组 ' + icon('chevronRight', 14) + '</a></div>' +
       '<div class="deck-mini-list">' + roots.map(function (vm) {
         var d = vm.deck;
         var kids = Store.childrenOf(d.id).length;
         return '<a class="deck-mini" href="deck.html?id=' + d.id + '">' +
           '<span class="deck-mini-ic">' + icon('layers', 16) + '</span>' +
-          '<span class="deck-mini-name"><b>' + esc(d.name) + '</b><small>共 ' + vm.total + ' 张' + (kids > 0 ? ' · ' + kids + ' 个子牌组' : '') + '</small></span>' +
+          '<span class="deck-mini-name"><b>' + esc(d.name) + '</b><small>共 ' + vm.totalAll + ' 张' + (kids > 0 ? ' · ' + kids + ' 个子牌组' : '') + '</small></span>' +
           (vm.due > 0 ? '<span class="pill due-pill">待学 ' + vm.due + '</span>' : '<span class="pill muted-pill">已清空</span>') +
           '</a>';
       }).join('') + '</div></section>';
@@ -165,7 +179,7 @@
         '<div class="hero-main">' +
           '<span class="eyebrow">' + esc(C.fmtDate(Date.now())) + ' · ' + esc(C.weekdayLabel(today)) + '</span>' +
           '<h1>' + esc(greeting()) + '，' + greetingText() + '</h1>' +
-          '<p class="hero-sub">' + (Store.todayDue > 0 ? '按间隔重复计划，先清到期复习，再学新卡。' : (Store.totalCards > 0 ? '可以自由练习，或者添加新卡片。' : '星卡片是一个本地优先的记忆卡应用：牌组、卡片、复习记录全部保存在当前浏览器。')) + '</p>' +
+          '<p class="hero-sub">' + (Store.todayDue > 0 ? '按间隔重复计划，先清到期复习，再学新卡。' : (allSuspended() ? '全部卡片都已暂停，暂停期间不会进入学习队列；到卡片浏览里恢复即可继续。' : (Store.totalCards > 0 ? '可以自由练习，或者添加新卡片。' : '星卡片是一个本地优先的记忆卡应用：牌组、卡片、复习记录全部保存在当前浏览器。'))) + '</p>' +
           '<div class="hero-actions">' +
             (Store.todayDue > 0 ? '<a class="btn btn-primary btn-lg" href="study.html">' + icon('play', 18) + ' 开始今日学习</a>' : '') +
             '<a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a>' +
@@ -179,7 +193,7 @@
         '</div>' +
       '</section>';
 
-      var body = Store.totalCards === 0 && Store.state.decks.length <= 1
+      var body = allCardsCount() === 0 && Store.state.decks.length <= 1
         ? renderOnboarding() + renderKpis() + '<div class="home-grid">' + renderWeakCard() + renderMonthly() + '</div>'
         : renderKpis() +
           '<div class="home-grid">' +

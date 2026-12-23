@@ -76,18 +76,19 @@
       var vmById = {};
       var raw = {};
       var vms = decks.map(function (d) {
-        var vm = { deck: d, due: 0, dueLearn: 0, dueRev: 0, dueNew: 0, total: 0 };
+        var vm = { deck: d, due: 0, dueLearn: 0, dueRev: 0, dueNew: 0, total: 0, totalAll: 0 };
         vmById[d.id] = vm;
-        raw[d.id] = { newCount: 0, learn: 0, rev: 0, total: 0 };
+        raw[d.id] = { newCount: 0, learn: 0, rev: 0, total: 0, totalAll: 0 };
         return vm;
       });
 
       var cardDeck = {};
       state.cards.forEach(function (c) {
         cardDeck[c.id] = c.deckId;
-        if (c.suspended === 1) return;
         var r = raw[c.deckId];
         if (!r) return;
+        r.totalAll += 1;
+        if (c.suspended === 1) return;
         r.total += 1;
         if (c.state === S.STATE_NEW) {
           r.newCount += 1;
@@ -115,6 +116,7 @@
         var d = vm.deck;
         var r = raw[d.id];
         vm.total = r.total;
+        vm.totalAll = r.totalAll;
         vm.dueLearn = r.learn;
         vm.dueRev = Math.min(r.rev, Math.max(0, d.revPerDay - (reviewToday[d.id] || 0)));
         vm.dueNew = Math.min(r.newCount, Math.max(0, d.newPerDay - (introducedToday[d.id] || 0)));
@@ -133,7 +135,7 @@
         if (vm.deck.parentId > 0 && vmById[vm.deck.parentId] && vmById[vm.deck.parentId] !== vm) {
           var p = vmById[vm.deck.parentId];
           p.due += vm.due; p.dueLearn += vm.dueLearn; p.dueRev += vm.dueRev;
-          p.dueNew += vm.dueNew; p.total += vm.total;
+          p.dueNew += vm.dueNew; p.total += vm.total; p.totalAll += vm.totalAll;
         }
       });
 
@@ -692,9 +694,15 @@
       var qTokens = searchTokens(opts.q);
       var lastGrades = null;
       if (opts.needLastGrade) lastGrades = this.lastGrades();
-      var t = S.today();
-      var now = Date.now();
       var list = [];
+      var st = opts.state || 'all';
+      // 「今日到期」与首页 / 学习页实际进队口径一致：受各牌组每日新卡与复习上限约束，
+      // 不能把超出今日配额的新卡、复习卡也列成“今日到期”。
+      var dueSet = null;
+      if (st === 'due') {
+        dueSet = {};
+        this.buildQueue(deckId, { mode: 'due', tag: opts.tag }).forEach(function (id) { dueSet[id] = true; });
+      }
       for (var i = 0; i < state.cards.length; i++) {
         var c = state.cards[i];
         if (idset && !idset[c.deckId]) continue;
@@ -703,12 +711,9 @@
           : c.state === S.STATE_NEW ? 'new'
           : c.state === S.STATE_LEARN ? 'learn'
           : c.state === S.STATE_RELEARN ? 'relearn' : 'review';
-        var st = opts.state || 'all';
         if (st === 'marked') { if (!this.isMarked(c.id)) continue; }
         else if (st === 'due') {
-          if (c.suspended === 1) continue;
-          var dueNow = (c.state === S.STATE_NEW) || ((c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs <= now) || (c.state === S.STATE_REVIEW && c.dueDay <= t);
-          if (!dueNow) continue;
+          if (!dueSet[c.id]) continue;
         } else if (st === 'wrong') {
           if (c.suspended === 1) continue;
           var lgRec = lastGrades ? lastGrades[c.id] : null;
@@ -1008,7 +1013,7 @@
         map[d.id] = { total: 0, due: 0 };
       });
       this.decksVM.forEach(function (vm) {
-        if (map[vm.deck.id]) { map[vm.deck.id].total = vm.total; map[vm.deck.id].due = vm.due; }
+        if (map[vm.deck.id]) { map[vm.deck.id].total = vm.totalAll; map[vm.deck.id].due = vm.due; }
       });
       var roots = this.state.decks.filter(function (d) { return d.parentId <= 0 || !self.getDeck(d.parentId); });
       return roots.map(function (d) {
@@ -1020,7 +1025,7 @@
     // 追加示例数据
     seedDemo: function () {
       var res = DB.seedDemo(this.state);
-      this.persist();
+      res.saved = this.persist();
       return res;
     }
   };

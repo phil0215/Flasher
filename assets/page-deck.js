@@ -94,8 +94,8 @@
       if (kids.length > 0) {
         subHtml = '<section class="card"><div class="card-head"><h2>' + icon('folder', 18) + ' 子牌组</h2><span class="count-badge">' + kids.length + '</span></div><div class="subdeck-grid">' +
           kids.map(function (k) {
-            var kv = Store.getVM(k.id) || { total: 0, due: 0 };
-            return '<a class="subdeck" href="deck.html?id=' + k.id + '"><b>' + esc(k.name) + '</b><small>' + kv.total + ' 张' + (kv.due > 0 ? ' · 待学 ' + kv.due : '') + '</small></a>';
+            var kv = Store.getVM(k.id) || { total: 0, totalAll: 0, due: 0 };
+            return '<a class="subdeck" href="deck.html?id=' + k.id + '"><b>' + esc(k.name) + '</b><small>' + kv.totalAll + ' 张' + (kv.due > 0 ? ' · 待学 ' + kv.due : '') + '</small></a>';
           }).join('') + '</div></section>';
       }
 

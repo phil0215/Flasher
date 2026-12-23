@@ -142,7 +142,7 @@
         }
       }
     }
-    var svg = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(opts.ariaLabel || '柱状图') + '">' +
+    var svg = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(opts.ariaLabel || '柱状图') + '">' +
       grid + rects + '<line class="c-base" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + baseY + '" y2="' + baseY + '"/>' +
       '</svg>';
     if (opts.emptyText && allZero) return '<div class="chart-zero">' + svg + '<div class="chart-empty-note">' + esc(opts.emptyText) + '</div></div>';

@@ -64,9 +64,10 @@
       try {
         var data = JSON.parse(String(reader.result || ''));
         DB.importBackup(Store.state, data);
-        Store.persist();
-        C.toast('已导入备份：' + Store.state.decks.length + ' 个牌组 · ' + Store.state.cards.length + ' 张卡片', 'ok');
+        var saved = Store.persist();
         root.FApp.rerender(false);
+        if (saved) C.toast('已导入备份：' + Store.state.decks.length + ' 个牌组 · ' + Store.state.cards.length + ' 张卡片', 'ok');
+        else C.toast('已导入到当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份并清理存储空间', 'err');
       } catch (e) {
         C.toast('导入失败：' + ((e && e.message) || '文件格式不正确'), 'err');
       }
@@ -274,9 +275,10 @@
           okText: '清空全部数据', danger: true,
           onOk: function () {
             DB.reset(Store.state);
-            Store.persist();
-            C.toast('已清空全部数据', 'ok');
+            var cleared = Store.persist();
             root.FApp.rerender(false);
+            if (cleared) C.toast('已清空全部数据', 'ok');
+            else C.toast('已在当前页面清空，但写入本机存储失败，刷新后可能恢复旧数据', 'err');
           }
         });
         return true;

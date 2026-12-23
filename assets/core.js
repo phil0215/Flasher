@@ -399,10 +399,13 @@
     var r = cb ? cb() : undefined;
     if (r !== false) closeModal();
   }
-  function openDrawer(html) {
+  function openDrawer(html, opts) {
+    opts = opts || {};
     var dr = document.getElementById('drawerRoot');
     if (!dr) return;
     var wasOpen = !!dr.querySelector('.drawer');
+    var oldBody = wasOpen ? dr.querySelector('.drawer-body') : null;
+    var prevScroll = oldBody ? oldBody.scrollTop : 0;
     if (!wasOpen) lastDrawerFocus = document.activeElement;
     dr.innerHTML = '<div class="drawer-mask" data-drawer-mask></div><aside class="drawer" role="dialog" aria-modal="true">' + html + '</aside>';
     var drawer = dr.querySelector('.drawer');
@@ -415,6 +418,12 @@
       if (!wasOpen) {
         var f = drawer.querySelector('[data-drawer-close]') || drawer.querySelector(FOCUSABLE_SEL);
         if (f && f.focus) { try { f.focus(); } catch (e) {} }
+      } else {
+        // 抽屉内操作（星标 / 暂停 / 保存编辑）后原地刷新：保留滚动位置并把焦点还给对应按钮
+        var newBody = drawer.querySelector('.drawer-body');
+        if (newBody) newBody.scrollTop = prevScroll;
+        var target = opts.focusSelector ? drawer.querySelector(opts.focusSelector) : null;
+        if (target && target.focus) { try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} } }
       }
     }
     document.documentElement.classList.add('has-drawer');

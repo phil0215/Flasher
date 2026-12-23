@@ -143,7 +143,15 @@
     var deck = Store.getDeck(card.deckId) || Store.state.decks[0];
     var noSched = isNoSched();
     var res = Store.gradeCard(card, g, deck, elapsed, noSched);
-    var entry = { cardId: card.id, grade: g, elapsed: elapsed, intervalAfter: noSched ? null : card.interval, noSched: noSched };
+    var inSteps = !noSched && (card.state === S.STATE_LEARN || card.state === S.STATE_RELEARN);
+    var entry = {
+      cardId: card.id, grade: g, elapsed: elapsed, noSched: noSched,
+      // 记录评分当时的调度结果快照，避免同一张卡在本次学习中再次评分后，
+      // 用「最终状态」反推前面每条结果的间隔，把重学步骤误显示成旧的天级间隔。
+      intervalAfter: noSched ? null : (inSteps ? 0 : card.interval),
+      stateAfter: noSched ? null : card.state,
+      dueTsAfter: noSched ? 0 : card.dueTs
+    };
     st.results.push(entry);
     var undo = { result: entry, snapshot: res.snapshot, revlogId: res.revlogId, idx: st.idx, appended: false };
     if (!noSched && (card.state === S.STATE_LEARN || card.state === S.STATE_RELEARN)) {
@@ -159,7 +167,8 @@
   }
 
   function undo() {
-    if (st.phase !== 'running' || st.undoStack.length === 0) return;
+    var wasSummary = st.phase === 'summary';
+    if ((st.phase !== 'running' && !wasSummary) || st.undoStack.length === 0) return;
     var u = st.undoStack.pop();
     Store.undoGrade(u.snapshot, u.revlogId);
     st.results.pop();
@@ -171,6 +180,14 @@
     st.idx = u.idx;
     st.revealed = true;
     st.cardShownAt = Date.now();
+    if (wasSummary) {
+      st.phase = 'running';
+      st.reason = '';
+      st.summary = null;
+      // 小结页读了太久导致原限时已过时，给 1 分钟把刚撤销的这一张重新评完
+      if (st.limitDeadline && st.limitDeadline <= Date.now()) st.limitDeadline = Date.now() + 60000;
+      startTimer();
+    }
     C.toast('已撤销上一张评分');
     root.FApp.rerender(true);
   }
@@ -221,9 +238,9 @@
     });
   }
 
-  // ---------- 弹窗：题号导航 / 当前卡片轨迹 ----------
+  // ---------- 弹窗：题号总览 / 当前卡片轨迹 ----------
   function openNav() {
-    var html = '<div class="modal-head"><h2>题号导航 <small>' + (st.idx + 1) + ' / ' + st.queue.length + '</small></h2><button class="icon-btn" type="button" data-modal-close data-autofocus aria-label="关闭">' + icon('x') + '</button></div>' +
+    var html = '<div class="modal-head"><h2>题号总览 <small>' + (st.idx + 1) + ' / ' + st.queue.length + '</small></h2><button class="icon-btn" type="button" data-modal-close data-autofocus aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="modal-body">' +
       '<div class="nav-legend"><span><i class="nav-dot cur"></i>当前</span><span><i class="nav-dot done"></i>已评分</span><span><i class="nav-dot todo"></i>未开始</span></div>' +
       '<div class="nav-grid">' + st.queue.map(function (id, i) {
@@ -344,10 +361,10 @@
         '<div class="study-progress-text"><b>' + pos + '</b> / ' + total + '</div>' +
         '<div class="study-top-right">' +
           '<span class="study-timer" id="studyTimer">' + esc(timerText()) + '</span>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-nav">' + icon('grid', 15) + '<span>题号</span></button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-trail">' + icon('history', 15) + '<span>轨迹</span></button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-undo"' + (st.undoStack.length ? '' : ' disabled') + '>' + icon('undo', 15) + '<span>撤销</span></button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-exit">' + icon('x', 15) + '<span>退出</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-nav" aria-label="题号总览" title="题号总览">' + icon('grid', 15) + '<span>题号</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-trail" aria-label="做题轨迹" title="做题轨迹">' + icon('history', 15) + '<span>轨迹</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-undo" aria-label="撤销上一次评分" title="撤销上一次评分"' + (st.undoStack.length ? '' : ' disabled') + '>' + icon('undo', 15) + '<span>撤销</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="study-exit" aria-label="退出学习" title="退出学习">' + icon('x', 15) + '<span>退出</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="bar study-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
@@ -372,6 +389,10 @@
     var pct = sm.total > 0 ? Math.round(sm.accuracy * 100) : 0;
     var modeLabel = st.noSchedule ? '加强练习' : (MODES[st.mode] ? MODES[st.mode].label : '学习');
     var reasonText = sm.reason === 'timeout' ? '已到限定时间，自动结算' : (sm.reason === 'exit' ? '已提前结束，已评分的卡片会保留' : '本次队列已学完');
+    var headText = sm.total === 0 ? '本次没有评分记录'
+      : (sm.reason === 'exit' ? '已结束本次学习'
+        : (sm.reason === 'timeout' ? '时间到，已自动结算'
+          : (sm.accuracy >= 0.8 ? '表现不错！' : (sm.accuracy >= 0.6 ? '继续巩固' : '需要多练几遍'))));
     var pendingHtml = '';
     if (!st.noSchedule && sm.pendingCount > 0) {
       var waitMs = sm.pendingNextDueTs - Date.now();
@@ -386,8 +407,9 @@
       var front = n ? n.front : '（卡片已删除）';
       var next;
       if (r.noSched) next = '未改调度';
-      else if (c && (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs > Date.now()) {
-        next = Math.max(1, Math.ceil((c.dueTs - Date.now()) / 60000)) + ' 分钟后';
+      else if (r.stateAfter === S.STATE_LEARN || r.stateAfter === S.STATE_RELEARN) {
+        var remainMs = r.dueTsAfter - Date.now();
+        next = remainMs > 0 ? (Math.max(1, Math.ceil(remainMs / 60000)) + ' 分钟后') : '重学中';
       } else next = r.intervalAfter > 0 ? '下次间隔 ' + S.fmtInterval(r.intervalAfter) : '—';
       return '<li class="result-row">' +
         '<span class="result-idx">' + (i + 1) + '</span>' +
@@ -401,13 +423,14 @@
         '<div class="summary-ring">' + ring + '</div>' +
         '<div class="summary-main">' +
           '<span class="eyebrow">' + esc(modeLabel) + ' · 学习小结</span>' +
-          '<h1>' + (sm.total === 0 ? '本次没有评分记录' : (sm.accuracy >= 0.8 ? '表现不错！' : (sm.accuracy >= 0.6 ? '继续巩固' : '需要多练几遍'))) + '</h1>' +
+          '<h1>' + headText + '</h1>' +
           '<p class="page-desc">' + esc(reasonText) + ' · 共 ' + sm.total + ' 次评分 · 用时 ' + esc(C.fmtDuration(Math.round((sm.wallMs || 0) / 1000))) + '（答题 ' + esc(C.fmtDuration(sm.elapsedSum)) + '）</p>' +
           pendingHtml +
           '<ul class="grade-summary">' + [0, 1, 2, 3].map(function (g) {
             return '<li><span class="pill g-' + g + '">' + names[g] + '</span><b>' + sm.counts[g] + '</b></li>';
           }).join('') + '</ul>' +
           '<div class="hero-actions">' +
+            (st.undoStack.length > 0 ? '<button class="btn btn-ghost" type="button" data-action="study-undo">' + icon('undo', 16) + ' 撤销上一次评分</button>' : '') +
             (sm.wrongIds.length > 0 ? '<button class="btn btn-primary" type="button" data-action="study-redo-wrong">' + icon('refresh', 16) + ' 加强重练错题（' + sm.wrongIds.length + '）</button>' : '') +
             '<button class="btn btn-ghost" type="button" data-action="study-restart">' + icon('undo', 16) + ' 再来一轮</button>' +
             '<a class="btn btn-ghost" href="index.html">' + icon('home', 16) + ' 返回工作台</a>' +
@@ -423,6 +446,7 @@
 
   root.FApp.registerPage('study', {
     title: '开始学习',
+    pickDeck: function () { return st.deckId > 0 ? st.deckId : 0; },
     init: function (ctx) {
       clearTimer();
       var mode = ctx.mode && MODES[ctx.mode] ? ctx.mode : 'due';
@@ -530,6 +554,10 @@
         }
         if (ev.key === 'z' || ev.key === 'Z') { undo(); return true; }
         return false;
+      }
+      if (st.phase === 'summary' && (ev.key === 'z' || ev.key === 'Z') && st.undoStack.length > 0) {
+        undo();
+        return true;
       }
       if (st.phase === 'summary' && ev.key === 'Enter') {
         if (st.summary && st.summary.wrongIds.length > 0) {

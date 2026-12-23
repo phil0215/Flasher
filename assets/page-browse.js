@@ -225,27 +225,37 @@
         if (ids.length === 0 || !deck) { C.toast('请选择目标牌组', 'err'); return true; }
         var moved = Store.moveCards(ids, target);
         C.closeModal();
-        st.selected = {};
-        if (moved > 0) C.toast('已移动 ' + moved + ' 张卡片到「' + deck.name + '」', 'ok');
-        else C.toast('所选卡片已经在「' + deck.name + '」中，无需移动');
+        if (moved > 0) {
+          st.selected = {};
+          C.toast('已移动 ' + moved + ' 张卡片到「' + deck.name + '」', 'ok');
+        } else {
+          // 没有任何变化时不清空选择，避免用户刚选好的卡片被白白取消
+          C.toast('所选卡片已经在「' + deck.name + '」中，无需移动');
+        }
         root.FApp.rerender(true);
         return true;
       }
       if (action === 'browse-bulk-suspend') {
         var ids2 = selectedIds(); if (ids2.length === 0) return true;
         var paused = Store.suspendCards(ids2, true);
-        st.selected = {};
-        if (paused > 0) C.toast('已暂停 ' + paused + ' 张卡片', 'ok');
-        else C.toast('所选卡片已经是暂停状态');
+        if (paused > 0) {
+          st.selected = {};
+          C.toast('已暂停 ' + paused + ' 张卡片', 'ok');
+        } else {
+          C.toast('所选卡片已经是暂停状态');
+        }
         root.FApp.rerender(true);
         return true;
       }
       if (action === 'browse-bulk-resume') {
         var ids3 = selectedIds(); if (ids3.length === 0) return true;
         var resumed = Store.suspendCards(ids3, false);
-        st.selected = {};
-        if (resumed > 0) C.toast('已恢复 ' + resumed + ' 张卡片', 'ok');
-        else C.toast('所选卡片已经在学习队列中');
+        if (resumed > 0) {
+          st.selected = {};
+          C.toast('已恢复 ' + resumed + ' 张卡片', 'ok');
+        } else {
+          C.toast('所选卡片已经在学习队列中');
+        }
         root.FApp.rerender(true);
         return true;
       }

@@ -82,7 +82,7 @@
       '<div class="topbar-actions">' +
         '<button class="icon-btn" type="button" data-action="open-palette" title="搜索与跳转（Ctrl+K）" aria-label="搜索与跳转">' + C.icon('search') + '</button>' +
         '<button class="icon-btn" type="button" data-action="toggle-theme" id="themeToggle" title="切换深浅色" aria-label="切换深浅色">' + C.icon('moon') + '</button>' +
-        '<button class="btn btn-primary btn-sm top-new" type="button" data-action="new-note" id="topNewBtn">' + C.icon('plus', 16) + '<span>新建卡片</span></button>' +
+        '<button class="btn btn-primary btn-sm top-new" type="button" data-action="new-note" id="topNewBtn" aria-label="新建卡片">' + C.icon('plus', 16) + '<span>新建卡片</span></button>' +
       '</div></header>';
   }
 
@@ -188,8 +188,9 @@
       okText: '载入示例',
       onOk: function () {
         var r = Store.seedDemo();
-        C.toast('已载入示例：' + r.decks + ' 个牌组 · ' + r.cards + ' 张卡片 · ' + r.revlog + ' 条记录', 'ok');
         rerender(true);
+        if (r.saved) C.toast('已载入示例：' + r.decks + ' 个牌组 · ' + r.cards + ' 张卡片 · ' + r.revlog + ' 条记录', 'ok');
+        else C.toast('示例已载入当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份并清理存储空间', 'err');
       }
     });
   }

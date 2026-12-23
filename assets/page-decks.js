@@ -16,7 +16,7 @@
             '<small>每日新卡 ' + d.newPerDay + ' · 每日复习 ' + d.revPerDay + ' · 步骤 ' + esc(d.steps.join(' / ')) + ' 分钟' + (kids > 0 ? ' · ' + kids + ' 个子牌组' : '') + '</small></a>' +
           '<div class="deck-nums">' +
             '<span class="num' + (vm.due > 0 ? ' hot' : '') + '"><b>' + vm.due + '</b><small>待学</small></span>' +
-            '<span class="num"><b>' + vm.total + '</b><small>卡片</small></span>' +
+            '<span class="num"><b>' + vm.totalAll + '</b><small>全部卡片</small></span>' +
           '</div>' +
           '<div class="deck-row-actions">' +
             '<button class="icon-btn" type="button" data-action="new-deck" data-parent="' + d.id + '" title="新建子牌组" aria-label="在「' + esc(d.name) + '」下新建子牌组">' + icon('plus', 16) + '</button>' +
@@ -55,7 +55,7 @@
       var st = Store.state.settings;
       var tiles = [
         { label: '全部牌组', value: rows.length, sub: '顶层 ' + rootCount + ' 个' },
-        { label: '卡片总数', value: Store.totalCards, sub: '不含已暂停' },
+        { label: '在学卡片', value: Store.totalCards, sub: '不含已暂停（全部 ' + Store.state.cards.length + ' 张）' },
         { label: '今日待学', value: Store.todayDue, sub: '学习 + 新卡 + 复习' },
         { label: '默认新卡 / 复习', value: st.defaultNewPerDay + ' / ' + st.defaultRevPerDay, sub: '新建牌组时的默认值' }
       ];

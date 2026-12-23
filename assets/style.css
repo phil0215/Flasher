@@ -1023,7 +1023,10 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pal-mask { padding-top: 8vh; }
   .modal-mask { padding: 5vh 10px 20px; }
-  .pagination .page-info { width: 100%; text-align: center; margin: 4px 0 0; }
+  /* 让上一页 / 下一页留在同一行，页码信息单独居中放下一行，避免手机端分页被拆成三行 */
+  .pagination .page-info { order: 3; width: 100%; text-align: center; margin: 4px 0 0; }
+  /* iOS Safari 聚焦小于 16px 的输入框会自动放大页面，移动端表单控件统一 16px */
+  .input, .select, .textarea, .pal-input { font-size: 16px; }
   .stat-value { font-size: 20px; }
   .history-table { min-width: 0; }
   .history-table .his-deck, .history-table .his-next, .history-table .his-elapsed { display: none; }

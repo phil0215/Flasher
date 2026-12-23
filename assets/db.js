@@ -263,10 +263,14 @@
         };
       }),
       revlog: state.revlog.map(function (r) {
-        return {
+        var row = {
           card_id: r.cardId, ts: r.ts, day: r.day, grade: r.grade,
           interval_after: r.intervalAfter, elapsed: r.elapsed
         };
+        // 网页版扩展字段：没有 phase 时，复习评「重来」的步骤记录（interval_after=0）会被误当成新卡评分；
+        // 仅在新记录带有效 phase 时输出，旧导出/鸿蒙格式保持原样。
+        if (r.phase === 0 || r.phase === 1) row.phase = r.phase;
+        return row;
       })
     };
   }

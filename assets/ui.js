@@ -212,6 +212,8 @@
     if (!c) return '<div class="drawer-head"><h2>卡片不存在</h2><button class="icon-btn" type="button" data-drawer-close aria-label="关闭">' + icon('x') + '</button></div>';
     var vm = Store.cardVM(c);
     var deck = vm.deck;
+    var stepText = c.state === S.STATE_NEW ? '未开始'
+      : ((c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) ? ('第 ' + (c.step + 1) + ' 步') : '已完成');
     return '<div class="drawer-head"><div><span class="eyebrow">卡片 #' + c.id + '</span><h2 class="drawer-title">' + esc(vm.front || '（空白正面）') + '</h2></div>' +
         '<button class="icon-btn" type="button" data-drawer-close aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="drawer-body">' +
@@ -225,7 +227,7 @@
           '<div><span>牌组</span><b>' + (deck ? '<a href="deck.html?id=' + deck.id + '">' + esc(deck.name) + '</a>' : '—') + '</b></div>' +
           '<div><span>难度系数</span><b>' + c.ease.toFixed(2) + '</b></div>' +
           '<div><span>当前间隔</span><b>' + (c.state === S.STATE_RELEARN && c.interval > 0 ? '重学中（原 ' + esc(S.fmtInterval(c.interval)) + '）' : (c.interval > 0 ? esc(S.fmtInterval(c.interval)) : '—')) + '</b></div>' +
-          '<div><span>学习步骤</span><b>' + (c.state === S.STATE_NEW ? '未开始' : ('第 ' + (c.step + 1) + ' 步')) + '</b></div>' +
+          '<div><span>学习步骤</span><b>' + stepText + '</b></div>' +
           '<div><span>遗忘次数</span><b>' + c.lapses + '</b></div>' +
           '<div><span>创建时间</span><b>' + esc(C.fmtDate(c.created)) + '</b></div>' +
           '<div><span>首次学习</span><b>' + (c.firstDay > 0 ? esc(C.fmtMonthDay(c.firstDay)) : '—') + '</b></div>' +
@@ -246,10 +248,13 @@
     C.openDrawer(cardDrawerHtml(cardId));
   }
 
-  function refreshDrawer() {
+  function refreshDrawer(action) {
     if (!drawerState) return;
     if (!Store.getCard(drawerState.cardId)) { C.closeDrawer(); drawerState = null; return; }
-    C.openDrawer(cardDrawerHtml(drawerState.cardId));
+    var sel = action === 'mark' ? '[data-drawer-action="mark"]'
+      : (action === 'suspend' ? '[data-drawer-action="suspend"]'
+      : (action === 'edit' ? '[data-drawer-action="edit"]' : '[data-drawer-close]'));
+    C.openDrawer(cardDrawerHtml(drawerState.cardId), { focusSelector: sel });
   }
 
   function onDrawerAction(el) {
@@ -263,19 +268,19 @@
       var noteId = c.noteId;
       openNoteDialog(noteId, null, function () {
         drawerState = { cardId: cardId, onChanged: cb };
-        refreshDrawer();
+        refreshDrawer('edit');
         if (cb) cb();
       });
     } else if (act === 'mark') {
       var on = Store.toggleMark(cardId);
       C.toast(on ? '已加星标' : '已取消星标', 'ok');
-      refreshDrawer();
+      refreshDrawer('mark');
       if (cb) cb();
     } else if (act === 'suspend') {
       var sus = c.suspended === 1 ? 0 : 1;
       Store.setSuspend(cardId, sus === 1);
       C.toast(sus === 1 ? '已暂停这张卡片' : '已恢复学习', 'ok');
-      refreshDrawer();
+      refreshDrawer('suspend');
       if (cb) cb();
     } else if (act === 'delete') {
       var nid = c.noteId;

@@ -41,7 +41,7 @@
     q.queue = ids.slice();
     q.idx = 0; q.revealed = false; q.results = [];
     q.startTs = Date.now(); q.cardShownAt = Date.now();
-    q.phase = 'running'; q.fromWrong = !!fromWrong;
+    q.phase = 'running'; q.fromWrong = !!fromWrong; q.reason = '';
     startTimer();
     root.FApp.rerender(false);
     if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} }
@@ -60,17 +60,30 @@
   }
 
   function next() {
-    if (q.idx >= q.queue.length) { finish(); return; }
+    if (q.idx >= q.queue.length) { finish('done'); return; }
     q.revealed = false;
     q.cardShownAt = Date.now();
     root.FApp.rerender(true);
   }
 
-  function finish() {
+  function finish(reason) {
     clearTimer();
     q.phase = 'summary';
+    q.reason = reason || 'done';
     root.FApp.rerender(false);
     if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function exitQuiz() {
+    if (q.phase !== 'running') return;
+    if (q.results.length === 0) { clearTimer(); q.phase = 'setup'; root.FApp.rerender(true); return; }
+    var left = Math.max(0, q.queue.length - q.results.length);
+    C.openConfirm({
+      title: '结束本次抽查？',
+      message: '已完成 ' + q.results.length + ' / ' + q.queue.length + ' 题；剩下 ' + left + ' 题不会记录，也不会进入错题清单。',
+      okText: '结束并查看结果', cancelText: '继续抽查',
+      onOk: function () { finish('exit'); }
+    });
   }
 
   function redoWrong() {
@@ -135,8 +148,8 @@
         '<div class="study-progress-text"><b>' + pos + '</b> / ' + total + '</div>' +
         '<div class="study-top-right">' +
           '<span class="study-timer" id="quizTimer">' + esc(timerText()) + '</span>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-action="quiz-undo"' + (q.results.length ? '' : ' disabled') + '>' + icon('undo', 15) + '<span>撤销</span></button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-action="quiz-exit">' + icon('x', 15) + '<span>退出</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="quiz-undo" aria-label="撤销上一题" title="撤销上一题"' + (q.results.length ? '' : ' disabled') + '>' + icon('undo', 15) + '<span>撤销</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="quiz-exit" aria-label="退出抽查" title="退出抽查">' + icon('x', 15) + '<span>退出</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="bar study-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
@@ -157,6 +170,9 @@
 
   function renderSummary() {
     var total = q.results.length;
+    var totalQ = Math.max(q.queue.length, total);
+    var skipped = Math.max(0, totalQ - total);
+    var early = q.reason === 'exit' && skipped > 0;
     var ok = q.results.filter(function (r) { return r.ok; }).length;
     var pct = total > 0 ? Math.round(ok / total * 100) : 0;
     var elapsedSum = q.results.reduce(function (a, r) { return a + (r.elapsed || 0); }, 0);
@@ -181,9 +197,9 @@
       '<section class="card summary-hero">' +
         '<div class="summary-ring">' + ring + '</div>' +
         '<div class="summary-main">' +
-          '<span class="eyebrow">随机抽查 · 结果</span>' +
-          '<h1>' + (total === 0 ? '没有完成任何抽查' : (pct >= 80 ? '掌握得不错！' : (pct >= 60 ? '再巩固一下' : '需要多复习几遍'))) + '</h1>' +
-          '<p class="page-desc">答对 ' + ok + ' 题，答错 ' + (total - ok) + ' 题，正确率 ' + pct + '% · 答题用时 ' + esc(C.fmtDuration(elapsedSum)) + '</p>' +
+          '<span class="eyebrow">' + (q.fromWrong ? '错题重做' : '随机抽查') + ' · 结果</span>' +
+          '<h1>' + (total === 0 ? '没有完成任何抽查' : (early ? ('已完成 ' + total + ' / ' + totalQ + ' 题') : (pct >= 80 ? '掌握得不错！' : (pct >= 60 ? '再巩固一下' : '需要多复习几遍')))) + '</h1>' +
+          '<p class="page-desc">' + (early ? '已提前结束 · ' : '') + '原队列 ' + totalQ + ' 题，完成 ' + total + ' 题' + (early ? '（未做 ' + skipped + ' 题）' : '') + ' · 答对 ' + ok + ' 题，答错 ' + (total - ok) + ' 题' + (total > 0 ? '，完成题正确率 ' + pct + '%' : '') + ' · 答题用时 ' + esc(C.fmtDuration(elapsedSum)) + '</p>' +
           '<div class="hero-actions">' +
             (wrong.length > 0 ? '<button class="btn btn-primary" type="button" data-action="quiz-redo-wrong">' + icon('refresh', 16) + ' 只重做错题（' + wrong.length + '）</button>' : '') +
             '<button class="btn btn-ghost" type="button" data-action="quiz-again">' + icon('shuffle', 16) + ' 再抽一组</button>' +
@@ -198,6 +214,7 @@
 
   root.FApp.registerPage('quiz', {
     title: '随机抽查',
+    pickDeck: function () { return q.deckId > 0 ? q.deckId : 0; },
     init: function (ctx) {
       clearTimer();
       var c = parseInt(ctx.count, 10);
@@ -235,13 +252,7 @@
       }
       if (action === 'quiz-answer') { answer(el.getAttribute('data-ok') === '1'); return true; }
       if (action === 'quiz-undo') { undo(); return true; }
-      if (action === 'quiz-exit') {
-        if (q.phase === 'running') {
-          if (q.results.length === 0) { clearTimer(); q.phase = 'setup'; root.FApp.rerender(true); }
-          else finish();
-        }
-        return true;
-      }
+      if (action === 'quiz-exit') { exitQuiz(); return true; }
       if (action === 'quiz-redo-wrong') { redoWrong(); return true; }
       if (action === 'quiz-again') {
         var again = drawQueue();
@@ -253,11 +264,7 @@
     },
     onKeydown: function (ev) {
       if (q.phase === 'running') {
-        if (ev.key === 'Escape') {
-          if (q.results.length === 0) { clearTimer(); q.phase = 'setup'; root.FApp.rerender(true); }
-          else finish();
-          return true;
-        }
+        if (ev.key === 'Escape') { exitQuiz(); return true; }
         if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') {
           if (!q.revealed) { q.revealed = true; root.FApp.rerender(true); }
           return true;

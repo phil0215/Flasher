@@ -18,7 +18,7 @@
       { label: '平均每次用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()).replace(/\s+/g, '') : '—', sub: '秒 / 次评分', icon: 'zap' },
       { label: '保持率', value: Store.retention < 0 ? '—' : C.fmtPercent(Math.round(Store.retention * 100), 100), sub: '近 30 天复习阶段', icon: 'target' },
       { label: '连续打卡', value: Store.streak + ' 天', sub: '今日已学 ' + Store.todayRevDone + ' / ' + goal, icon: 'check' },
-      { label: '卡片总数', value: Store.totalCards, sub: '不含已暂停', icon: 'cards' }
+      { label: '在学卡片', value: Store.totalCards, sub: '不含已暂停（全部 ' + Store.state.cards.length + ' 张）', icon: 'cards' }
     ];
     return '<section class="stat-grid" aria-label="统计概览">' + tiles.map(function (t) {
       return '<div class="stat-tile"><span class="stat-ic">' + icon(t.icon, 16) + '</span><div class="stat-body"><span class="stat-label">' + esc(t.label) + '</span><b class="stat-value">' + esc(String(t.value)) + '</b><small class="stat-sub">' + esc(t.sub) + '</small></div></div>';
@@ -63,7 +63,7 @@
       { label: '成熟复习（≥21 天）', value: c.mature, color: 'var(--c5)' },
       { label: '已暂停', value: c.suspended, color: 'var(--c6)' }
     ];
-    return '<section class="card"><div class="card-head"><h2>' + icon('layers', 18) + ' 卡片状态分布</h2><span class="card-hint">共 ' + Store.state.cards.length + ' 张</span></div>' +
+    return '<section class="card"><div class="card-head"><h2>' + icon('layers', 18) + ' 卡片状态分布</h2><span class="card-hint">全部卡片 · 共 ' + Store.state.cards.length + ' 张</span></div>' +
       FCharts.donut(items, { size: 150, centerSub: '张卡片', ariaLabel: '卡片状态分布' }) + '</section>';
   }
 
@@ -81,8 +81,11 @@
     var labels = ['1 天', '2–3 天', '4–7 天', '8–21 天', '≥22 天'];
     var colors = ['var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
     var items = b.map(function (v, i) { return { label: labels[i], value: v, color: colors[i] }; });
+    var sum = b.reduce(function (a, v) { return a + v; }, 0);
+    var emptyMsg = Store.totalRevs() === 0 ? '还没有评分记录'
+      : (sum === 0 ? '现有评分都发生在学习步骤中（间隔为 0），还没有可统计的天级间隔' : '');
     return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 评分后的间隔分布</h2><span class="card-hint" title="按每次评分后的间隔统计，不含评分后仍在学习步骤、间隔为 0 的记录">全部评分记录</span></div>' +
-      (Store.totalRevs() === 0 ? '<div class="chart-empty">还没有评分记录</div>' : FCharts.hbars(items, { showShare: true })) + '</section>';
+      (emptyMsg ? '<div class="chart-empty">' + esc(emptyMsg) + '</div>' : FCharts.hbars(items, { showShare: true })) + '</section>';
   }
 
   function renderDecks() {
