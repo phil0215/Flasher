@@ -416,13 +416,17 @@
     init: function (ctx) {
       clearTimer();
       var mode = ctx.mode && MODES[ctx.mode] ? ctx.mode : 'due';
+      // 未在链接里显式指定 min 时，沿用「设置 → 默认限时」；显式 min=0 才表示本次不限时
+      var hasMin = ctx.min !== undefined && ctx.min !== null && String(ctx.min) !== '';
+      var minVal = hasMin ? parseInt(ctx.min, 10) : NaN;
+      var defaultLimit = Math.max(0, parseInt(Store.state.settings.limitMinutes, 10) || 0);
       st = makeState({
         deckId: parseInt(ctx.deck, 10) || 0,
         mode: mode,
         limit: parseInt(ctx.limit, 10) || 0,
         order: ctx.order === 'created' || ctx.order === 'random' ? ctx.order : '',
         tag: ctx.tag || '',
-        timeLimit: parseInt(ctx.min, 10) || 0
+        timeLimit: (Number.isFinite(minVal) && minVal >= 0) ? minVal : defaultLimit
       });
     },
     render: function () {

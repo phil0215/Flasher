@@ -116,7 +116,7 @@
             '<button class="btn btn-ghost btn-sm" type="button" data-action="export-csv">' + icon('download', 15) + ' 导出笔记 CSV</button>' +
             '<label class="btn btn-ghost btn-sm file-btn">' + icon('upload', 15) + ' 导入备份<input type="file" id="importFile" accept="application/json,.json" data-import></label>' +
           '</div>' +
-          '<p class="hint">导入会替换当前全部数据（按新编号重新挂载），建议先导出一份备份。</p></div>' +
+          '<p class="hint">导入会把备份追加到当前数据（自动重新编号，不会覆盖已有牌组与卡片），建议先导出一份备份。</p></div>' +
         '<div class="setting-block"><div class="setting-label"><b>示例数据与清空</b><small>示例数据会追加 4 个牌组、30 张卡片和近 21 天的复习记录，不影响已有内容</small></div>' +
           '<div class="btn-row">' +
             '<button class="btn btn-ghost btn-sm" type="button" data-action="seed-demo">' + icon('sparkle', 15) + ' 载入示例数据</button>' +

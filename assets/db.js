@@ -149,11 +149,11 @@
     out.colorMode = ['system', 'light', 'dark'].indexOf(src.colorMode) >= 0 ? src.colorMode : 'system';
     out.themeIndex = Number.isInteger(src.themeIndex) ? Math.max(0, Math.min(30, src.themeIndex)) : 0;
     out.customHex = typeof src.customHex === 'string' ? src.customHex : '#F0605F';
-    out.dailyGoal = Math.max(5, Math.min(2000, Math.floor(num(src.dailyGoal, 50))));
+    out.dailyGoal = Math.max(1, Math.min(2000, Math.floor(num(src.dailyGoal, 50))));
     out.defaultNewPerDay = Math.max(0, Math.min(9999, Math.floor(num(src.defaultNewPerDay, 20))));
     out.defaultRevPerDay = Math.max(0, Math.min(9999, Math.floor(num(src.defaultRevPerDay, 200))));
     out.newOrder = src.newOrder === 'random' ? 'random' : 'created';
-    out.limitMinutes = Math.max(5, Math.min(180, Math.floor(num(src.limitMinutes, 25))));
+    out.limitMinutes = Math.max(0, Math.min(240, Math.floor(num(src.limitMinutes, 25))));
     out.fontScale = src.fontScale === 'lg' ? 'lg' : 'std';
     return out;
   }
