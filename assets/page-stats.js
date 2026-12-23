@@ -76,7 +76,7 @@
 
   function renderForecast() {
     var f = Store.forecast(14);
-    // 轴标签统一口径：今天 / 明天 / 后天 / +3天 …（旧版是 今天、后天、+4、+6，一半中文一半裸数字，还漏了「明天」）
+    // 轴标签统一口径：今天 / 明天 / 后天 / +3天 … +13天（旧版后 11 格是裸数字「+3、+4…」，无单位且与前 3 格中文不统一）
     var labels = f.map(function (_, i) { return i === 0 ? '今天' : (i === 1 ? '明天' : (i === 2 ? '后天' : '+' + i + '天')); });
     var sum = f.reduce(function (a, b) { return a + b; }, 0);
     var todayCount = f.length ? f[0] : 0;
