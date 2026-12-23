@@ -1095,6 +1095,9 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .color-input { width: 48px; height: 44px; }
   .help-section summary { min-height: 44px; }
   .deck-name { min-height: 44px; }
+  /* 牌组详情面包屑与卡片抽屉里的牌组链接原来只有 ~17–19px 高，手机上几乎点不中 */
+  .sub-crumb a, .meta-grid a { display: inline-block; max-width: 100%; min-height: 44px; line-height: 22px; padding: 11px 0; overflow-wrap: anywhere; }
+  .skip-link { min-height: 44px; }
   .row-check-hit { width: 44px; height: 44px; margin: -8px -8px -8px -12px; }
   .row-check { width: 24px; height: 24px; border-radius: 7px; }
   .row-check:checked::after { left: 7px; top: 3px; width: 6px; height: 12px; }

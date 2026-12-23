@@ -453,11 +453,14 @@
     [3, '判别式 Δ = b² − 4ac', 'Δ > 0 两不等实根；Δ = 0 两相等实根；Δ < 0 无实根', '代数']
   ];
 
-  // 追加示例数据（4 个牌组、30 张卡片、近 21 天约 120 条复习记录），返回追加条数
+  // 追加示例数据（4 个牌组、30 张卡片、近 21 天约 90 条复习记录），返回追加条数
   function seedDemo(state) {
     var S = root.FScheduler;
     var t = S.today();
     var nowTs = now();
+    var startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    var todayStart = startOfToday.getTime();
     var seed = 20261223;
     function rnd() {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -504,12 +507,12 @@
         card.state = S.STATE_NEW;
         card.firstDay = 0; card.lastDay = 0; card.dueTs = 0; card.dueDay = 0;
       } else if (r < 0.32) {
-        // 学习中：首次学习落在示例历史窗口内，最近一次学习就是今天
+        // 学习中：今天首次学习并通过第 1 步，正在等第 2 步（10 分钟）到期
         card.state = S.STATE_LEARN;
         card.step = 1;
-        card.firstDay = Math.max(createdDay, demoStartDay);
+        card.firstDay = t;
         card.lastDay = t;
-        card.dueTs = nowTs + Math.round((rnd() * 2 - 0.6) * 12 * 60000);
+        card.dueTs = 0; // 生成本次学习记录后按「记录时间 + 10 分钟」写入
       } else {
         var iv = intervals[Math.floor(rnd() * intervals.length)];
         card.state = S.STATE_REVIEW;
@@ -542,9 +545,6 @@
     var noon = new Date();
     noon.setHours(12, 0, 0, 0);
     var noonToday = noon.getTime();
-    var startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    var todayStart = startOfToday.getTime();
     function demoTs(day) {
       var ts = noonToday + (day - t) * DAY_MS + Math.floor((rnd() * 5 - 2.5) * 3600000);
       // 今天的记录不能落在未来（例如早上 8 点生成示例数据时，中午 12 点还没到）
@@ -555,13 +555,26 @@
       return ts;
     }
     // 只给本次示例卡片生成历史记录，绝不能让示例复习记录污染用户已有卡片（否则错题页与统计会被改写）
-    var pool = demoCards.filter(function (c) { return c.state !== S.STATE_NEW; });
-    if (pool.length === 0) pool = demoCards;
     var grades = [0, 0, 1, 1, 2, 2, 2, 2, 2, 3, 3];
     var addedRev = 0;
+    // 学习中的示例卡：只有今天通过第 1 步的那一条学习记录（phase=0、步骤间隔=0），
+    // 下一次到期严格等于该记录时间 + 第 2 步 10 分钟；不能拿复习阶段的分数冒充。
+    demoCards.forEach(function (c) {
+      if (c.state !== S.STATE_LEARN) return;
+      var ago = Math.min(15 * 60000, Math.max(0, nowTs - todayStart));
+      var logTs = nowTs - Math.floor(rnd() * (ago + 1));
+      var logRow = normalizeRevlog({
+        id: nextId(state, 'revlog'), cardId: c.id, ts: logTs, day: S.dayNum(logTs), grade: S.G_GOOD,
+        intervalAfter: 0, elapsed: 5 + Math.floor(rnd() * 22), phase: 0
+      });
+      state.revlog.push(logRow);
+      addedRev++;
+      c.dueTs = logTs + 10 * 60000;
+    });
+    var pool = demoCards.filter(function (c) { return c.state === S.STATE_REVIEW; });
     pool.forEach(function (c) {
-      var endDay = c.state === S.STATE_NEW ? t : c.lastDay;
-      var startDay = Math.max(S.dayNum(c.created), demoStartDay, c.state === S.STATE_NEW ? demoStartDay : c.firstDay);
+      var endDay = c.lastDay;
+      var startDay = Math.max(S.dayNum(c.created), demoStartDay, c.firstDay);
       if (startDay > endDay) startDay = endDay;
       var spanDays = endDay - startDay + 1;
       var count = Math.min(spanDays, 4 + Math.floor(rnd() * 7));
@@ -574,15 +587,15 @@
         var ia = g === 0 ? 1 : g === 1 ? Math.max(1, Math.round(baseIv * 0.8)) : g === 2 ? Math.max(1, Math.round(baseIv * 1.6)) : Math.max(2, Math.round(baseIv * 2.1));
         var logRow = normalizeRevlog({
           id: nextId(state, 'revlog'), cardId: c.id, ts: ts, day: S.dayNum(ts), grade: g,
-          intervalAfter: ia, elapsed: 5 + Math.floor(rnd() * 22)
+          intervalAfter: ia, elapsed: 5 + Math.floor(rnd() * 22), phase: 1
         });
         state.revlog.push(logRow);
         cardLogs.push(logRow);
         addedRev++;
       }
-      // 示例数据也要自洽：复习阶段且遗忘次数为 0 的卡，最近一次评分不能是「重来」
-      // （真实调度里复习卡评「重来」必定遗忘次数 +1 并进入重学中，否则抽屉里会出现「重来 + 复习遗忘次数 0 + 复习中」的矛盾）
-      if (c.state === S.STATE_REVIEW && c.lapses === 0 && cardLogs.length) {
+      // 示例数据也要自洽：复习卡最近一次评分不能是「重来」（真实调度里会进入重学中），
+      // 且「复习遗忘次数」必须等于历史里评「重来」的次数，不能出现遗忘 0 次却记着重来、或遗忘 2 次却从未重来。
+      if (cardLogs.length) {
         var lastRow = cardLogs[0];
         for (var k = 1; k < cardLogs.length; k++) {
           if (cardLogs[k].ts > lastRow.ts || (cardLogs[k].ts === lastRow.ts && cardLogs[k].id > lastRow.id)) lastRow = cardLogs[k];
@@ -591,6 +604,7 @@
           lastRow.grade = 2;
           lastRow.intervalAfter = Math.max(1, Math.round((c.interval > 0 ? c.interval : 2) * 1.6));
         }
+        c.lapses = cardLogs.filter(function (r) { return r.grade === 0; }).length;
       }
     });
     return { decks: deckIds.length, notes: DEMO_NOTES.length, cards: cardIds.length, revlog: addedRev };
