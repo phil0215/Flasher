@@ -203,7 +203,7 @@
   }
 
   function isMobileNav() {
-    try { return !!(root.matchMedia && root.matchMedia('(max-width: 900px)').matches); } catch (e) { return false; }
+    try { return !!(root.matchMedia && root.matchMedia('(max-width: 720px)').matches); } catch (e) { return false; }
   }
 
   function syncRailToggleLabel() {
@@ -642,7 +642,7 @@
         });
       } catch (e) {}
       try {
-        var mqNav = root.matchMedia('(max-width: 900px)');
+        var mqNav = root.matchMedia('(max-width: 720px)');
         if (mqNav && mqNav.addEventListener) mqNav.addEventListener('change', function () { syncRailMode(); });
       } catch (e) {}
     }

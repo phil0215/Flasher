@@ -375,7 +375,7 @@
     }
     if (!container && document.documentElement.classList.contains('rail-open')) {
       var rail = document.getElementById('rail');
-      if (rail && (!root.matchMedia || root.matchMedia('(max-width: 900px)').matches)) container = rail;
+      if (rail && (!root.matchMedia || root.matchMedia('(max-width: 720px)').matches)) container = rail;
     }
     if (!container) return;
     var items = visibleFocusables(container);
