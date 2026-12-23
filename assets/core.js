@@ -172,20 +172,30 @@
     de.setAttribute('data-color-mode', dark ? 'dark' : 'light');
     if (st.fontScale === 'lg') de.setAttribute('data-font', 'lg'); else de.removeAttribute('data-font');
     var rgb = rgbOf(info.base);
-    de.style.setProperty('--primary', info.base);
-    de.style.setProperty('--primary-rgb', rgb.join(','));
-    de.style.setProperty('--primary-end', info.end);
     // 对比度感知：按钮文字、作为文字色使用时的主题墨色都保证可读
-    de.style.setProperty('--on-primary', pickOnColor(info.base));
-    de.style.setProperty('--on-primary-end', pickOnColor(info.end));
+    var onP = pickOnColor(info.base), onPEnd = pickOnColor(info.end);
     // 主题墨色要用于页面底色、卡片、surface-2 抽屉底以及 9%~14% 主题色浅底（标签 / 胶囊 / 选中态）；
     // 按最不利的底色计算：surface-2 上叠 14% 主题色（亮色 #F7F8FA、深色 #1C2028），保证 30 套预设下均达 4.5:1 以上
     var inkBg = mixHex(info.base, dark ? '#1C2028' : '#F7F8FA', 0.86);
     var ink = readableInk(info.base, inkBg);
-    de.style.setProperty('--primary-ink', ink);
-    de.style.setProperty('--primary-ink-rgb', rgbOf(ink).join(','));
+    var vars = {
+      '--primary': info.base, '--primary-rgb': rgb.join(','), '--primary-end': info.end,
+      '--on-primary': onP, '--on-primary-end': onPEnd,
+      '--primary-ink': ink, '--primary-ink-rgb': rgbOf(ink).join(',')
+    };
+    for (var k in vars) de.style.setProperty(k, vars[k]);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#0E1014' : '#F5F6F8');
+    // 主题快照：各页面 <head> 的内联脚本在样式/正文绘制前先读它，把深浅色与主题色在首帧就位，
+    // 深色用户刷新 / 首次打开时不会先闪一下白底（只存算好的主题值，不存任何学习数据）
+    // 只在 Store 已载入真实设置时写快照，避免启动早期用默认值覆盖掉用户上次的深色快照
+    if (root.FStore && root.FStore.state && root.FStore.state.settings) {
+      try {
+        root.localStorage.setItem('flasher_web_theme_v1', JSON.stringify({
+          colorMode: st.colorMode, font: st.fontScale === 'lg' ? 'lg' : '', vars: vars
+        }));
+      } catch (e) {}
+    }
   }
 
   function srgbLin(v) {

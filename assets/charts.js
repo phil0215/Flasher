@@ -50,9 +50,11 @@
     var big = opts.big != null ? opts.big : Math.round(pct * 100) + '%';
     var sub = opts.sub || '';
     var aria = opts.ariaLabel || ('进度 ' + Math.round(pct * 100) + '%');
+    // 0% 时不要用 round 线帽：长度为 0 的圆头虚线会在 12 点方向画出一个彩色小圆点，看着像“已经学了一点”
+    var cap = pct > 0 ? 'round' : 'butt';
     return '<svg class="ring" width="' + size + '" height="' + size + '" viewBox="0 0 120 120" role="img" aria-label="' + esc(aria) + '">' +
       '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="var(--ring-bg)" stroke-width="' + stroke + '"/>' +
-      '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + stroke + '" stroke-linecap="round" ' +
+      '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + stroke + '" stroke-linecap="' + cap + '" ' +
       'stroke-dasharray="' + dash.toFixed(2) + ' ' + circ.toFixed(2) + '" transform="rotate(-90 60 60)"/>' +
       '<text x="60" y="' + (sub ? 58 : 66) + '" text-anchor="middle" class="ring-big">' + esc(big) + '</text>' +
       (sub ? '<text x="60" y="78" text-anchor="middle" class="ring-sub">' + esc(sub) + '</text>' : '') +
