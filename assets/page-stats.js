@@ -29,8 +29,13 @@
     var days = Store.dailyCounts(30);
     var vals = days.map(function (d) { return d.count; });
     var labels = days.map(function (d) { return dayLabel(d.day); });
+    var total = vals.reduce(function (a, b) { return a + b; }, 0);
+    var peak = 0, peakLabel = '';
+    vals.forEach(function (v, i) { if (v > peak) { peak = v; peakLabel = labels[i]; } });
+    var todayVal = vals.length ? vals[vals.length - 1] : 0;
+    var aria = '近 30 天每日评分次数：共 ' + total + ' 次' + (peak > 0 ? '，单日最高 ' + peak + ' 次（' + peakLabel + '）' : '') + '，今天 ' + todayVal + ' 次';
     return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 近 30 天评分量</h2><span class="card-hint">单位：次</span></div>' +
-      FCharts.bars(vals, labels, { height: 168, highlight: days.length - 1, unit: ' 次', yAxis: true, ariaLabel: '近 30 天每日评分次数', emptyText: '近 30 天还没有评分记录' }) +
+      FCharts.bars(vals, labels, { height: 168, highlight: days.length - 1, unit: ' 次', yAxis: true, ariaLabel: aria, emptyText: '近 30 天还没有评分记录' }) +
       '</section>';
   }
 
@@ -49,8 +54,9 @@
       { label: '轻松', value: gc[3], color: 'var(--g-easy)' }
     ];
     var total = gc[0] + gc[1] + gc[2] + gc[3];
+    var aria = '近 30 天评分分布：共 ' + total + ' 次，' + items.map(function (it) { return it.label + ' ' + it.value + ' 次'; }).join('、');
     return '<section class="card"><div class="card-head"><h2>' + icon('target', 18) + ' 评分分布</h2><span class="card-hint">近 30 天 · 共 ' + total + ' 次</span></div>' +
-      FCharts.donut(items, { size: 150, centerSub: '次评分', ariaLabel: '近 30 天评分分布' }) + '</section>';
+      FCharts.donut(items, { size: 150, centerSub: '次评分', ariaLabel: aria }) + '</section>';
   }
 
   function renderStateDonut() {
@@ -63,16 +69,19 @@
       { label: '成熟复习（≥21 天）', value: c.mature, color: 'var(--c5)' },
       { label: '已暂停', value: c.suspended, color: 'var(--c6)' }
     ];
+    var aria = '卡片状态分布：共 ' + Store.state.cards.length + ' 张，' + items.map(function (it) { return it.label.replace(/（.*?）/g, '') + ' ' + it.value + ' 张'; }).join('、');
     return '<section class="card"><div class="card-head"><h2>' + icon('layers', 18) + ' 卡片状态分布</h2><span class="card-hint">全部卡片 · 共 ' + Store.state.cards.length + ' 张</span></div>' +
-      FCharts.donut(items, { size: 150, centerSub: '张卡片', ariaLabel: '卡片状态分布' }) + '</section>';
+      FCharts.donut(items, { size: 150, centerSub: '张卡片', ariaLabel: aria }) + '</section>';
   }
 
   function renderForecast() {
     var f = Store.forecast(14);
     var labels = f.map(function (_, i) { return i === 0 ? '今天' : (i === 1 ? '明天' : (i === 2 ? '后天' : '+' + i)); });
     var sum = f.reduce(function (a, b) { return a + b; }, 0);
+    var todayCount = f.length ? f[0] : 0;
+    var aria = '未来 14 天每日到期的未暂停复习卡数量（不含新卡、学习中与已暂停，今天包含已逾期卡）：共 ' + sum + ' 张，今天 ' + todayCount + ' 张';
     return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 到期预测</h2><span class="card-hint" title="只统计未暂停、当前处于复习阶段的卡片，不含新卡、学习中与已暂停；今天一栏包含已逾期的复习卡" aria-label="到期预测口径：只统计未暂停、当前处于复习阶段的卡片，不含新卡、学习中与已暂停；今天一栏包含已逾期的复习卡">仅复习卡 · 共 ' + sum + ' 张</span></div>' +
-      FCharts.bars(f, labels, { height: 160, showValues: true, highlight: 0, unit: ' 张', ariaLabel: '未来 14 天每日到期的未暂停复习卡数量（不含新卡、学习中与已暂停，今天包含已逾期卡）', emptyText: '未来 14 天没有到期的复习卡' }) +
+      FCharts.bars(f, labels, { height: 160, showValues: true, highlight: 0, unit: ' 张', ariaLabel: aria, emptyText: '未来 14 天没有到期的复习卡' }) +
       '</section>';
   }
 
@@ -114,8 +123,11 @@
     if (useSeconds) vals = days.map(function (d) { return Math.round(d.seconds); });
     var unit = useSeconds ? ' 秒' : ' 分钟';
     var labels = days.map(function (d) { return dayLabel(d.day); });
+    var peak = vals.reduce(function (a, b) { return Math.max(a, b); }, 0);
+    var todayVal = vals.length ? vals[vals.length - 1] : 0;
+    var aria = '近 14 天每日学习时长：总时长 ' + C.fmtDuration(totalSec) + '，单日最高 ' + peak + unit + '，今天 ' + todayVal + unit;
     return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 近 14 天学习时长</h2><span class="card-hint">单位：' + (useSeconds ? '秒' : '分钟') + '</span></div>' +
-      FCharts.bars(vals, labels, { height: 150, showValues: true, highlight: days.length - 1, unit: unit, ariaLabel: '近 14 天每日学习时长', emptyText: totalSec === 0 ? '近 14 天还没有学习记录' : '' }) +
+      FCharts.bars(vals, labels, { height: 150, showValues: true, highlight: days.length - 1, unit: unit, ariaLabel: aria, emptyText: totalSec === 0 ? '近 14 天还没有学习记录' : '' }) +
       '</section>';
   }
 

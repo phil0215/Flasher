@@ -99,7 +99,7 @@
           body = '<div class="empty"><b>当前没有在学的错题</b><p>有 ' + paused.length + ' 张错题已暂停，不计入错题列表和重练；到卡片浏览里恢复后会重新出现在这里。</p>' +
             '<div class="empty-actions"><a class="btn btn-primary" href="browse.html?state=suspended">' + icon('pause', 16) + ' 查看已暂停卡片</a><a class="btn btn-ghost" href="study.html">' + icon('play', 16) + ' 开始学习</a></div></div>';
         } else {
-          body = '<div class="empty"><b>太棒了，目前没有错题</b><p>复习时评为「重来」的卡片会自动进入这里，方便你集中重练。</p>' +
+          body = '<div class="empty"><b>太棒了，目前没有错题</b><p>复习时评为「重来」或曾遗忘过的卡片会自动进入这里，方便你集中重练。</p>' +
             '<div class="empty-actions"><a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始学习</a><a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a></div></div>';
         }
       } else {

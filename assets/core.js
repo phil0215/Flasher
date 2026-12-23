@@ -337,8 +337,9 @@
   var FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   function restoreFocus(el) {
-    if (!el || !document.contains(el) || !el.focus) return;
-    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+    var target = (el && el !== document.body && el !== document.documentElement && document.contains(el) && el.focus && !el.disabled) ? el : document.getElementById('view');
+    if (!target || !target.focus) return;
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} }
   }
   function focusDialogFirst(container, opts) {
     var f = null;

@@ -177,16 +177,27 @@
 
   function rerender(keepScroll) {
     var y = (root.scrollY !== undefined ? root.scrollY : 0) || 0;
-    var focusSel = focusKeyFor(document.activeElement);
+    var active = document.activeElement;
+    var oldView = document.getElementById('view');
+    var focusOnView = !!active && active === oldView;
+    var hadViewFocus = !!(active && oldView && oldView.contains(active));
+    var focusSel = focusOnView ? '' : focusKeyFor(active);
     render();
     if (keepScroll !== false && root.scrollTo) root.scrollTo(0, y);
+    var restored = false;
     if (focusSel) {
       try {
         var target = document.querySelector('#view ' + focusSel);
         if (target && target.focus && !target.disabled) {
           try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+          restored = true;
         }
       } catch (e2) {}
+    }
+    // 重渲染后原焦点控件已消失（删除牌组 / 清空数据 / 批量删除等）：把焦点收回到主视图，别让键盘和读屏掉回 BODY
+    if (!restored && (focusOnView || hadViewFocus)) {
+      var view = document.getElementById('view');
+      if (view && view.focus) { try { view.focus({ preventScroll: true }); } catch (e3) { try { view.focus(); } catch (e4) {} } }
     }
   }
 
@@ -357,8 +368,8 @@
     if ((mr0 && mr0.innerHTML) || (dr0 && dr0.innerHTML)) return;
     if (!paletteOpen) paletteLastFocus = document.activeElement;
     host.innerHTML = '<div class="pal-mask" data-pal-mask><div class="palette" role="dialog" aria-modal="true" aria-label="搜索与跳转">' +
-      '<div class="pal-head">' + C.icon('search', 18) + '<input id="paletteInput" class="pal-input" placeholder="搜索页面、卡片或操作…" autocomplete="off" spellcheck="false">' +
-      '<button class="pal-close" type="button" data-pal-close aria-label="关闭">Esc</button></div>' +
+      '<div class="pal-head">' + C.icon('search', 18) + '<input id="paletteInput" class="pal-input" placeholder="搜索页面、卡片或操作…" aria-label="搜索页面、卡片或操作" autocomplete="off" spellcheck="false">' +
+      '<button class="pal-close" type="button" data-pal-close aria-label="关闭搜索面板 Esc">Esc</button></div>' +
       '<div class="pal-list" id="paletteList"></div>' +
       '<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>' +
       '</div></div>';

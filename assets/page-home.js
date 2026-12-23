@@ -29,7 +29,7 @@
     if (allSuspended()) return '所有卡片都暂停了';
     if (Store.todayDue > 0) return '今天还有 <b>' + Store.todayDue + '</b> 张待学';
     var pend = Store.learningPending ? Store.learningPending(0, '') : { count: 0 };
-    if (pend.count > 0) return '暂时没有到期的卡片';
+    if (pend.count > 0) return '还有 <b>' + pend.count + '</b> 张卡片等待到时间';
     if (Store.todayRevDone > 0) return '今天的到期卡片已全部学完';
     return '今天还没有学习任务';
   }
@@ -107,7 +107,7 @@
     var weak = weakAll.slice(0, 5);
     var body;
     if (weak.length === 0) {
-      body = '<div class="empty-inline">暂无错题记录。复习时评为「重来」的卡片会出现在这里。</div>';
+      body = '<div class="empty-inline">暂无错题记录。复习时评为「重来」或曾遗忘过的卡片会出现在这里。</div>';
     } else {
       body = '<ul class="mini-list">' + weak.map(function (w) {
         var note = Store.getNote(w.card.noteId);
@@ -126,7 +126,7 @@
     var rows = Store.recentRev(6);
     var body;
     if (rows.length === 0) {
-      body = '<div class="empty-inline">还没有复习记录，开始学习后这里会出现最近动态。</div>';
+      body = '<div class="empty-inline">还没有复习记录，完成学习评分后会出现在这里。</div>';
     } else {
       body = '<ul class="mini-list">' + rows.map(function (row) {
         var front = row.note ? row.note.front : '（笔记已丢失）';
@@ -144,13 +144,20 @@
     var arr = Store.monthRevCounts || [];
     var now = new Date();
     var todayD = now.getDate();
+    var elapsed = Math.min(todayD, arr.length || todayD);
+    var checked = 0;
+    for (var k = 0; k < elapsed; k++) if (arr[k] > 0) checked++;
     var cells = arr.map(function (c, i) {
       var d = i + 1;
-      var tip = (now.getMonth() + 1) + '月' + d + '日：' + c + ' 次';
+      if (d > todayD) {
+        // 未来日期不计入分母，也不作为读屏可读的「0 次」打卡格
+        return '<i class="month-dot future" aria-hidden="true" title="尚未到来">' + d + '</i>';
+      }
+      var tip = (now.getMonth() + 1) + '月' + d + '日：' + c + ' 次评分';
       return '<i class="month-dot' + (c > 0 ? ' on' : '') + (d === todayD ? ' today' : '') + '" role="img" aria-label="' + tip + '" title="' + tip + '">' + d + '</i>';
     }).join('');
-    return '<section class="card"><div class="card-head"><h2>' + icon('target', 18) + ' 本月打卡</h2><span class="count-badge">' + Store.monthCheckDays + ' / ' + arr.length + ' 天</span></div>' +
-      '<div class="month-dots" role="group" aria-label="本月每日复习次数">' + cells + '</div></section>';
+    return '<section class="card"><div class="card-head"><h2>' + icon('target', 18) + ' 本月打卡</h2><span class="count-badge">' + checked + ' / ' + elapsed + ' 天</span></div>' +
+      '<div class="month-dots" role="group" aria-label="本月每日评分次数（截至今天）">' + cells + '</div></section>';
   }
 
   function renderTip() {
@@ -175,11 +182,21 @@
         else qLearn++;
       });
       var today = S.today();
+      var pending = (Store.totalCards > 0 && Store.todayDue === 0 && !allSuspended() && Store.learningPending)
+        ? Store.learningPending(0, '') : { count: 0, nextDueTs: 0 };
+      var heroSub;
+      if (Store.todayDue > 0) heroSub = '按间隔重复计划，先清到期的学习/重学与复习卡，再学新卡。';
+      else if (allSuspended()) heroSub = '全部卡片都已暂停，暂停期间不会进入学习队列；到卡片浏览里恢复即可继续。';
+      else if (pending.count > 0) {
+        var waitMin = pending.nextDueTs ? Math.max(1, Math.ceil((pending.nextDueTs - Date.now()) / 60000)) : 0;
+        heroSub = '还有 ' + pending.count + ' 张学习/重学中的卡片没到时间' + (waitMin ? '，最早约 ' + waitMin + ' 分钟后再来' : '') + '；到点后会自动进入今日队列。';
+      } else if (Store.totalCards > 0) heroSub = '可以自由练习，或者添加新卡片。';
+      else heroSub = '星卡片是一个本地优先的记忆卡应用：牌组、卡片、复习记录全部保存在当前浏览器。';
       var hero = '<section class="hero card">' +
         '<div class="hero-main">' +
           '<span class="eyebrow">' + esc(C.fmtDate(Date.now())) + ' · ' + esc(C.weekdayLabel(today)) + '</span>' +
           '<h1>' + esc(greeting()) + '，' + greetingText() + '</h1>' +
-          '<p class="hero-sub">' + (Store.todayDue > 0 ? '按间隔重复计划，先清到期的学习/重学与复习卡，再学新卡。' : (allSuspended() ? '全部卡片都已暂停，暂停期间不会进入学习队列；到卡片浏览里恢复即可继续。' : (Store.totalCards > 0 ? '可以自由练习，或者添加新卡片。' : '星卡片是一个本地优先的记忆卡应用：牌组、卡片、复习记录全部保存在当前浏览器。'))) + '</p>' +
+          '<p class="hero-sub">' + heroSub + '</p>' +
           '<div class="hero-actions">' +
             (Store.todayDue > 0 ? '<a class="btn btn-primary btn-lg" href="study.html">' + icon('play', 18) + ' 开始今日学习</a>' : '') +
             '<a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a>' +

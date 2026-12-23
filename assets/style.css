@@ -471,6 +471,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 }
 .month-dot.on { background: rgba(var(--primary-rgb), .13); color: var(--primary-ink); border-color: transparent; font-weight: 700; }
 .month-dot.today { box-shadow: 0 0 0 2px var(--primary); }
+.month-dot.future { background: transparent; border-style: dashed; }
 
 .tip-card { display: flex; gap: 10px; align-items: flex-start; padding: 13px 16px; }
 .tip-card p { font-size: 13px; color: var(--text-2); line-height: 1.6; }
@@ -600,7 +601,7 @@ a.study-deck:hover { color: var(--primary-ink); }
 .grade-btn:hover { border-color: var(--primary); }
 .grade-btn kbd { position: absolute; top: 6px; right: 6px; font-size: 10px; padding: 0 4px; }
 .grade-name { font-size: 15px; font-weight: 700; }
-.grade-when { font-size: 12px; color: var(--text-3); }
+.grade-when { font-size: 12px; color: var(--text-2); }
 .grade-btn.g-0 .grade-name { color: var(--g-again); }
 .grade-btn.g-1 .grade-name { color: var(--g-hard); }
 .grade-btn.g-2 .grade-name { color: var(--g-good); }

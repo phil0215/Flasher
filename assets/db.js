@@ -453,7 +453,7 @@
     [3, '判别式 Δ = b² − 4ac', 'Δ > 0 两不等实根；Δ = 0 两相等实根；Δ < 0 无实根', '代数']
   ];
 
-  // 追加示例数据（4 个牌组、30 张卡片、近 21 天约 150 条复习记录），返回追加条数
+  // 追加示例数据（4 个牌组、30 张卡片、近 21 天约 120 条复习记录），返回追加条数
   function seedDemo(state) {
     var S = root.FScheduler;
     var t = S.today();
@@ -464,11 +464,13 @@
       return seed / 4294967296;
     }
     var deckIds = [];
+    var DAY_MS = 86400000;
+    // 示例牌组 23 天前建好、卡片 22 天前加入、历史只落在最近 21 天，避免出现「复习记录早于创建 / 首次学习」的时间穿越
     DEMO_DECKS.forEach(function (dd, i) {
       var d = normalizeDeck({
         name: dd.name, parentId: dd.parent < 0 ? -1 : deckIds[dd.parent],
         newPerDay: dd.newPerDay, revPerDay: dd.revPerDay, steps: [1, 10], graduateInterval: 1, easyInterval: 4,
-        created: nowTs - (DEMO_DECKS.length - i) * 60000
+        created: nowTs - 23 * DAY_MS + i * 60000
       });
       d.id = nextId(state, 'deck');
       state.decks.push(d);
@@ -476,12 +478,14 @@
     });
 
     var intervals = [1, 2, 3, 4, 6, 8, 12, 18, 25, 40];
+    var demoStartDay = t - 20;
     var cardIds = [];
     var demoCards = [];
     DEMO_NOTES.forEach(function (row, i) {
       var nid = nextId(state, 'note');
       var cid = nextId(state, 'card');
-      var created = nowTs - (DEMO_NOTES.length - i) * 3600000 * 6;
+      var created = nowTs - 22 * DAY_MS + i * 60000;
+      var createdDay = S.dayNum(created);
       var note = normalizeNote({
         id: nid, deckId: deckIds[row[0]], front: row[1], back: row[2], tags: row[3], created: created, modified: created
       });
@@ -495,10 +499,10 @@
         card.state = S.STATE_NEW;
         card.firstDay = 0; card.lastDay = 0; card.dueTs = 0; card.dueDay = 0;
       } else if (r < 0.32) {
-        // 学习中
+        // 学习中：首次学习落在示例历史窗口内，最近一次学习就是今天
         card.state = S.STATE_LEARN;
         card.step = 1;
-        card.firstDay = t;
+        card.firstDay = Math.max(createdDay, demoStartDay);
         card.lastDay = t;
         card.dueTs = nowTs + Math.round((rnd() * 2 - 0.6) * 12 * 60000);
       } else {
@@ -509,14 +513,14 @@
         card.lapses = rnd() < 0.5 ? Math.floor(rnd() * 3) : 0;
         card.step = 0;
         if (rnd() < 0.55) {
-          // 今天或已过期
-          card.lastDay = t - iv - Math.floor(rnd() * 4);
-          card.dueDay = card.lastDay + iv;
+          // 今天或已过期（最近一次复习保留在最近 21 天内）
+          card.lastDay = Math.max(demoStartDay, t - iv - Math.floor(rnd() * 4));
         } else {
-          card.lastDay = t - Math.floor(rnd() * Math.max(1, iv - 1));
-          card.dueDay = card.lastDay + iv;
+          // 下次到期在未来
+          card.lastDay = t - Math.floor(rnd() * Math.min(Math.max(1, iv - 1), 19));
         }
-        card.firstDay = Math.max(1, card.lastDay - iv - 1);
+        card.dueDay = card.lastDay + iv;
+        card.firstDay = Math.max(createdDay, demoStartDay, card.lastDay - Math.min(iv, 7));
         card.dueTs = 0;
       }
       state.cards.push(card);
@@ -529,21 +533,37 @@
       if (state.marked.indexOf(mid) < 0) state.marked.push(mid);
     }
 
-    // 近 21 天复习历史
+    // 近 21 天复习历史（逐卡生成，保证每条记录都落在「首次学习 ~ 最近一次学习」之间）
     var noon = new Date();
     noon.setHours(12, 0, 0, 0);
     var noonToday = noon.getTime();
+    var startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    var todayStart = startOfToday.getTime();
+    function demoTs(day) {
+      var ts = noonToday + (day - t) * DAY_MS + Math.floor((rnd() * 5 - 2.5) * 3600000);
+      // 今天的记录不能落在未来（例如早上 8 点生成示例数据时，中午 12 点还没到）
+      if (day >= t) {
+        var span = Math.max(0, nowTs - todayStart);
+        ts = todayStart + Math.floor(span * (0.25 + 0.73 * rnd()));
+      }
+      return ts;
+    }
     // 只给本次示例卡片生成历史记录，绝不能让示例复习记录污染用户已有卡片（否则错题页与统计会被改写）
     var pool = demoCards.filter(function (c) { return c.state !== S.STATE_NEW; });
     if (pool.length === 0) pool = demoCards;
     var grades = [0, 0, 1, 1, 2, 2, 2, 2, 2, 3, 3];
     var addedRev = 0;
-    for (var day = t - 20; day <= t; day++) {
-      var count = 5 + Math.floor(rnd() * 9);
+    pool.forEach(function (c) {
+      var endDay = c.state === S.STATE_NEW ? t : c.lastDay;
+      var startDay = Math.max(S.dayNum(c.created), demoStartDay, c.state === S.STATE_NEW ? demoStartDay : c.firstDay);
+      if (startDay > endDay) startDay = endDay;
+      var spanDays = endDay - startDay + 1;
+      var count = Math.min(spanDays, 4 + Math.floor(rnd() * 7));
       for (var j = 0; j < count; j++) {
-        var c = pool[Math.floor(rnd() * pool.length)];
+        var day = j === count - 1 ? endDay : (startDay + Math.floor(rnd() * spanDays));
+        var ts = demoTs(day);
         var g = grades[Math.floor(rnd() * grades.length)];
-        var ts = noonToday + (day - t) * 86400000 + Math.floor((rnd() * 5 - 2.5) * 3600000);
         var baseIv = c.interval > 0 ? c.interval : 2;
         var ia = g === 0 ? 1 : g === 1 ? Math.max(1, Math.round(baseIv * 0.8)) : g === 2 ? Math.max(1, Math.round(baseIv * 1.6)) : Math.max(2, Math.round(baseIv * 2.1));
         state.revlog.push(normalizeRevlog({
@@ -552,7 +572,7 @@
         }));
         addedRev++;
       }
-    }
+    });
     return { decks: deckIds.length, notes: DEMO_NOTES.length, cards: cardIds.length, revlog: addedRev };
   }
 

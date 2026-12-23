@@ -364,7 +364,9 @@
 
     var gradesHtml = '<div class="grade-row">' + [0, 1, 2, 3].map(function (g) {
       var whenTxt = noSched ? '不改调度' : prev[g];
-      var ariaTxt = noSched ? (names[g] + '，仅本轮练习，不改调度') : (names[g] + '，下次 ' + prev[g]);
+      // 无障碍名称需按屏幕可见顺序包含「档位 + 间隔 + 快捷键数字」，否则读屏 / 语音控制无法按可见文字定位按钮
+      var ariaTxt = names[g] + ' ' + whenTxt + ' ' + hkeys[g] + '，按 ' + hkeys[g] + ' 键，' +
+        (noSched ? '仅本轮练习、不改调度' : '下次 ' + prev[g] + '后再来');
       return '<button class="grade-btn g-' + g + '" type="button" data-action="study-grade" data-grade="' + g + '" aria-label="' + esc(ariaTxt) + '">' +
         '<span class="grade-name">' + names[g] + '</span><span class="grade-when">' + esc(whenTxt) + '</span><kbd>' + hkeys[g] + '</kbd></button>';
     }).join('') + '</div>';
