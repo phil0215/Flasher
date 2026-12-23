@@ -91,6 +91,16 @@
     if (box) box.innerHTML = resultsHtml();
   }
 
+  // 搜索时只刷新结果区以保留输入框焦点，但批量栏在结果区外，选择被清空时要同步隐藏与计数
+  function refreshBulkBar() {
+    var bar = document.querySelector('.bulk-bar');
+    if (!bar) return;
+    var n = selectedIds().length;
+    bar.classList.toggle('show', n > 0);
+    var b = bar.querySelector('.bulk-info b');
+    if (b) b.textContent = n;
+  }
+
   function openBulkMove() {
     var ids = selectedIds();
     if (ids.length === 0) return;
@@ -175,7 +185,12 @@
     },
     onInput: function (t) {
       if (t && t.getAttribute && t.getAttribute('data-browse-input') === 'q') {
-        st.q = t.value || '';
+        var qNext = t.value || '';
+        if (qNext !== st.q) {
+          st.selected = {};
+          refreshBulkBar();
+        }
+        st.q = qNext;
         st.page = 1;
         refreshResults();
       }
@@ -183,8 +198,8 @@
     onChange: function (t) {
       var f = t && t.getAttribute ? t.getAttribute('data-browse') : null;
       if (!f) return;
-      if (f === 'deckId') st.deckId = parseInt(t.value, 10) || 0;
-      else if (f === 'tag') st.tag = t.value || '';
+      if (f === 'deckId') { st.deckId = parseInt(t.value, 10) || 0; st.selected = {}; }
+      else if (f === 'tag') { st.tag = t.value || ''; st.selected = {}; }
       else if (f === 'sort') st.sort = t.value || 'created';
       else if (f === 'pageSize') st.pageSize = Math.max(5, parseInt(t.value, 10) || 20);
       else return;
@@ -192,15 +207,15 @@
       root.FApp.rerender(true);
     },
     onAction: function (action, el) {
-      if (action === 'browse-state') { st.state = el.getAttribute('data-state') || 'all'; st.page = 1; root.FApp.rerender(true); return true; }
+      if (action === 'browse-state') { st.state = el.getAttribute('data-state') || 'all'; st.selected = {}; st.page = 1; root.FApp.rerender(true); return true; }
       if (action === 'browse-dir') { st.desc = !st.desc; st.page = 1; root.FApp.rerender(true); return true; }
       if (action === 'browse-page') {
         var p = parseInt(el.getAttribute('data-page'), 10);
         if (p >= 1) { st.page = p; root.FApp.rerender(false); if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} } }
         return true;
       }
-      if (action === 'browse-clear-q') { st.q = ''; st.page = 1; root.FApp.rerender(true); return true; }
-      if (action === 'browse-reset') { st.q = ''; st.deckId = 0; st.state = 'all'; st.tag = ''; st.page = 1; root.FApp.rerender(true); return true; }
+      if (action === 'browse-clear-q') { st.q = ''; st.selected = {}; st.page = 1; root.FApp.rerender(true); return true; }
+      if (action === 'browse-reset') { st.q = ''; st.deckId = 0; st.state = 'all'; st.tag = ''; st.selected = {}; st.page = 1; root.FApp.rerender(true); return true; }
       if (action === 'browse-check') {
         var id = parseInt(el.getAttribute('data-id'), 10) || 0;
         if (id > 0) {

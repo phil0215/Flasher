@@ -15,7 +15,7 @@
     var tiles = [
       { label: '评分总次数', value: Store.totalRevs(), sub: '含新卡与复习', icon: 'history' },
       { label: '累计学习时长', value: C.fmtDuration(Store.totalElapsedSec()).replace(/\s+/g, ''), sub: '按每次评分用时汇总', icon: 'clock' },
-      { label: '平均每次用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()).replace(/\s+/g, '') : '—', sub: '秒 / 次评分', icon: 'zap' },
+      { label: '平均每次用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()).replace(/\s+/g, '') : '—', sub: '总用时 ÷ 评分次数', icon: 'zap' },
       { label: '保持率', value: Store.retention < 0 ? '—' : C.fmtPercent(Math.round(Store.retention * 100), 100), sub: '近 30 天复习阶段', icon: 'target' },
       { label: '连续打卡', value: Store.streak + ' 天', sub: '今日已学 ' + Store.todayRevDone + ' / ' + goal, icon: 'check' },
       { label: '在学卡片', value: Store.totalCards, sub: '不含已暂停（全部 ' + Store.state.cards.length + ' 张）', icon: 'cards' }
@@ -83,8 +83,8 @@
     var items = b.map(function (v, i) { return { label: labels[i], value: v, color: colors[i] }; });
     var sum = b.reduce(function (a, v) { return a + v; }, 0);
     var emptyMsg = Store.totalRevs() === 0 ? '还没有评分记录'
-      : (sum === 0 ? '现有评分都发生在学习步骤中（间隔为 0），还没有可统计的天级间隔' : '');
-    return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 评分后的间隔分布</h2><span class="card-hint" title="按每次评分后的间隔统计，不含评分后仍在学习步骤、间隔为 0 的记录">全部评分记录</span></div>' +
+      : (sum === 0 ? '现有评分都处于学习或重学步骤中（间隔为 0），还没有可统计的天级间隔' : '');
+    return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 评分后的间隔分布</h2><span class="card-hint" title="按每次评分后的间隔统计，不含评分后仍在学习步骤、间隔为 0 的记录">含天级间隔的评分</span></div>' +
       (emptyMsg ? '<div class="chart-empty">' + esc(emptyMsg) + '</div>' : FCharts.hbars(items, { showShare: true })) + '</section>';
   }
 
@@ -107,10 +107,15 @@
 
   function renderElapsedBars() {
     var days = Store.dailyElapsed(14);
+    var totalSec = days.reduce(function (a, d) { return a + d.seconds; }, 0);
     var vals = days.map(function (d) { return Math.round(d.seconds / 60); });
+    // 用户只做了几十秒练习时，分钟取整会全是 0，不能误报“还没有学习记录”
+    var useSeconds = totalSec > 0 && vals.every(function (v) { return v === 0; });
+    if (useSeconds) vals = days.map(function (d) { return Math.round(d.seconds); });
+    var unit = useSeconds ? ' 秒' : ' 分钟';
     var labels = days.map(function (d) { return dayLabel(d.day); });
-    return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 近 14 天学习时长</h2><span class="card-hint">单位：分钟</span></div>' +
-      FCharts.bars(vals, labels, { height: 150, showValues: true, highlight: days.length - 1, unit: ' 分钟', ariaLabel: '近 14 天每日学习时长', emptyText: '近 14 天还没有学习记录' }) +
+    return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 近 14 天学习时长</h2><span class="card-hint">单位：' + (useSeconds ? '秒' : '分钟') + '</span></div>' +
+      FCharts.bars(vals, labels, { height: 150, showValues: true, highlight: days.length - 1, unit: unit, ariaLabel: '近 14 天每日学习时长', emptyText: totalSec === 0 ? '近 14 天还没有学习记录' : '' }) +
       '</section>';
   }
 

@@ -14,7 +14,8 @@
       list = list.filter(function (w) { return !!idset[w.card.deckId]; });
     }
     if (st.sort === 'recent') {
-      list.sort(function (a, b) { return (b.lastTs - a.lastTs) || (b.lapses - a.lapses) || (a.card.id - b.card.id); });
+      // 「最近出错」按最近一次评为「重来」的时间排，不能拿之后一次评「良好」的时间来排
+      list.sort(function (a, b) { return (b.lastAgainTs - a.lastAgainTs) || (b.lastTs - a.lastTs) || (b.lapses - a.lapses) || (a.card.id - b.card.id); });
     } else if (st.sort === 'elapsed') {
       list.sort(function (a, b) { return (b.lastElapsed - a.lastElapsed) || (b.lapses - a.lapses) || (a.card.id - b.card.id); });
     } else {
@@ -76,7 +77,7 @@
         '<div class="chip-row">' +
           '<button class="filter-chip' + (st.sort === 'lapses' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="lapses">遗忘次数最多</button>' +
           '<button class="filter-chip' + (st.sort === 'recent' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="recent">最近出错</button>' +
-          '<button class="filter-chip' + (st.sort === 'elapsed' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="elapsed">答得最慢</button>' +
+          '<button class="filter-chip' + (st.sort === 'elapsed' ? ' active' : '') + '" type="button" data-action="wrong-sort" data-sort="elapsed">最近用时最长</button>' +
         '</div>' +
       '</div>';
 
@@ -101,7 +102,7 @@
               '<span class="pill lapses-pill" title="遗忘次数">遗忘 ' + w.lapses + ' 次</span>' +
               (w.lastGrade >= 0 ? FUI.gradePill(w.lastGrade) : '') +
               FUI.statePill(vm) +
-              (w.lastTs > 0 ? '<span class="row-due" title="' + esc(C.fmtDateTime(w.lastTs)) + '">' + esc(C.relTime(w.lastTs)) + '</span>' : '') +
+              (w.lastTs > 0 ? '<span class="row-due" title="最近评分时间：' + esc(C.fmtDateTime(w.lastTs)) + '">' + esc(C.relTime(w.lastTs)) + '</span>' : '') +
               (w.lastElapsed > 0 ? '<span class="row-lapses">用时 ' + esc(C.fmtDuration(w.lastElapsed)) + '</span>' : '') +
             '</div>' +
           '</div>';

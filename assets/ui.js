@@ -91,7 +91,7 @@
         '</div>' +
         '<p class="form-note">' + (editing ? '修改每日上限只影响之后的学习队列，不会改变已有卡片的复习进度。' : '新建后可以在牌组详情页随时修改这些选项。') + '</p>' +
       '</div>' +
-      '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>取消</button><button class="btn btn-primary" type="submit">' + (editing ? '保存修改' : '创建牌组') + '</button></div>' +
+      '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>取消</button><button class="btn btn-primary" type="submit" data-primary-submit>' + (editing ? '保存修改' : '创建牌组') + '</button></div>' +
       '</form>';
     C.openModal(html);
     dialogCb = { kind: 'deck', editing: editing, deckId: deckId, onDone: onDone };
@@ -115,11 +115,18 @@
       graduateInterval: C.clampInt(fval(form, 'graduateInterval'), 1, 3650, 1),
       easyInterval: C.clampInt(fval(form, 'easyInterval'), 2, 3650, 4)
     };
-    if (data.easyInterval < data.graduateInterval) data.easyInterval = data.graduateInterval + 2;
+    if (data.easyInterval < data.graduateInterval) {
+      C.toast('轻松间隔不能小于毕业间隔（' + data.graduateInterval + ' 天）', 'err');
+      var easyEl = form.elements ? form.elements.easyInterval : null;
+      if (easyEl && easyEl.focus) { try { easyEl.focus(); } catch (e) {} }
+      return;
+    }
     Store.saveDeck(data);
+    var saved = Store.lastPersistOk !== false;
     var cb = dialogCb;
     C.closeModal();
-    C.toast(id > 0 ? '已保存牌组：' + name : '已创建牌组：' + name, 'ok');
+    if (saved) C.toast(id > 0 ? '已保存牌组：' + name : '已创建牌组：' + name, 'ok');
+    else C.toast('牌组已保存到当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份', 'err');
     if (cb && cb.onDone) cb.onDone(Store.getDeck(data.id > 0 ? id : Store.state.seq.deck) || null);
   }
 
@@ -145,7 +152,7 @@
       '<div class="modal-foot">' +
         '<button class="btn btn-ghost" type="button" data-modal-close>取消</button>' +
         (editing ? '' : '<button class="btn btn-ghost" type="submit" name="after" value="again">保存并再添一张</button>') +
-        '<button class="btn btn-primary" type="submit" name="after" value="save">' + (editing ? '保存修改' : '保存卡片') + '</button>' +
+        '<button class="btn btn-primary" type="submit" name="after" value="save" data-primary-submit>' + (editing ? '保存修改' : '保存卡片') + '</button>' +
       '</div>' +
       '</form>';
     C.openModal(html);
@@ -163,12 +170,21 @@
     var cb = dialogCb;
     if (noteId > 0) {
       Store.updateNote(noteId, deckId, front, back, tags);
+      var savedEdit = Store.lastPersistOk !== false;
       C.closeModal();
-      C.toast('已保存修改', 'ok');
+      if (savedEdit) C.toast('已保存修改', 'ok');
+      else C.toast('修改已保留在当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份', 'err');
       if (cb && cb.onDone) cb.onDone();
       return;
     }
     Store.addNote(deckId, front, back, tags);
+    var savedAdd = Store.lastPersistOk !== false;
+    if (!savedAdd) {
+      C.closeModal();
+      C.toast('卡片已添加到当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份', 'err');
+      if (cb && cb.onDone) cb.onDone();
+      return;
+    }
     noteAddCount++;
     var after = (ev && ev.submitter && ev.submitter.value) ? ev.submitter.value : 'save';
     if (after === 'again') {
@@ -195,11 +211,20 @@
   // ---------- 卡片详情抽屉 ----------
   var drawerState = null;
 
+  // 评分后的间隔：学习步骤/重学中的 0 天间隔不能只显示成“—”，否则和旧记录/无记录混淆
+  function intervalAfterText(r) {
+    if (!r) return '—';
+    if (r.intervalAfter > 0) return S.fmtInterval(r.intervalAfter);
+    if (r.phase === 0) return '步骤中';
+    if (r.phase === 1) return '重学中';
+    return '—';
+  }
+
   function trailHtml(cardId) {
     var rows = Store.revlogOfCard(cardId, 12);
     if (rows.length === 0) return '<div class="empty-inline">还没有复习记录，开始学习后这里会出现做题轨迹。</div>';
     return '<ol class="trail-list">' + rows.map(function (r) {
-      var intervalText = r.intervalAfter > 0 ? S.fmtInterval(r.intervalAfter) : '—';
+      var intervalText = intervalAfterText(r);
       return '<li>' + gradePill(r.grade) +
         '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span>' +
         '<span class="trail-meta">间隔 ' + esc(intervalText) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span>' +
@@ -315,6 +340,7 @@
     defaultDeckId: defaultDeckId,
     validDeckId: validDeckId,
     excludeTree: excludeTree,
+    intervalAfterText: intervalAfterText,
     openDeckDialog: openDeckDialog,
     openNoteDialog: openNoteDialog,
     openCardDrawer: openCardDrawer,

@@ -193,7 +193,8 @@
         '</div>' +
       '</section>';
 
-      var body = allCardsCount() === 0 && Store.state.decks.length <= 1
+      // 只要还没有卡片就保留「三步开始」引导；否则新用户刚建完第一个牌组，引导就会消失
+      var body = allCardsCount() === 0
         ? renderOnboarding() + renderKpis() + '<div class="home-grid">' + renderWeakCard() + renderMonthly() + '</div>'
         : renderKpis() +
           '<div class="home-grid">' +

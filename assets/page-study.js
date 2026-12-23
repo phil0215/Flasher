@@ -264,7 +264,7 @@
       (rows.length === 0
         ? '<div class="empty-inline">这张卡片还没有复习记录。</div>'
         : '<ol class="trail-list">' + rows.map(function (r) {
-            return '<li>' + FUI.gradePill(r.grade) + '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span><span class="trail-meta">间隔 ' + esc(r.intervalAfter > 0 ? S.fmtInterval(r.intervalAfter) : '—') + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
+            return '<li>' + FUI.gradePill(r.grade) + '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span><span class="trail-meta">间隔 ' + esc(FUI.intervalAfterText(r)) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
           }).join('') + '</ol>') +
       '</div>';
     C.openModal(html, { small: true });

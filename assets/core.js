@@ -215,9 +215,13 @@
   }
 
   // ---------- 时间与格式化 ----------
-  // day = FScheduler.dayNum(ts)（本地时区下的天数序号），反推本地日期
+  // day = FScheduler.dayNum(ts)（本地时区下的天数序号），反推本地日期。
+  // 注意：day 的数值对应「本地日历日」编码成的 UTC 零点；不能直接减当前时区偏移，
+  // 否则 UTC 负偏移时区（如美国）会整体退回前一天，且夏令时切换后偏移还会变化。
   function dateFromDay(day) {
-    return new Date(day * 86400000 - new Date().getTimezoneOffset() * 60000);
+    var u = new Date(day * 86400000);
+    // 取编码日期的年月日，再构造本地正午；正午可避开夏令时切换日的零点边界问题
+    return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), 12, 0, 0, 0);
   }
   function fmtDate(ts) {
     var d = new Date(ts);

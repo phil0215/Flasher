@@ -28,16 +28,22 @@
   function resultsHtml() {
     var res = queryPage();
     st.page = res.page;
+    var rangeLimited = st.range !== '0';
+    var rangeLabel = (RANGES.filter(function (x) { return x[0] === st.range; })[0] || ['', '近 30 天'])[1];
     var hasFilter = !!(st.q || st.deckId || st.grade !== '' || st.range !== '30');
-    var summary = '<div class="list-summary"><span>共 <b>' + res.total + '</b> 条记录' + (hasFilter ? '（已筛选）' : '') + '</span>' +
+    var summary = '<div class="list-summary"><span>共 <b>' + res.total + '</b> 条记录' + (rangeLimited ? ' · ' + rangeLabel : '') + (hasFilter ? '（已筛选）' : '') + '</span>' +
       (hasFilter ? '<button class="link-btn" type="button" data-action="history-reset">' + icon('refresh', 13) + ' 重置筛选</button>' : '') + '</div>';
     if (res.total === 0) {
-      return summary + '<div class="empty"><b>没有符合条件的复习记录</b><p>' + (hasFilter ? '试试放宽时间范围、评分或清空搜索词。' : '完成一次学习后，这里会出现每张卡片的评分记录。') + '</p>' +
-        '<div class="empty-actions">' + (hasFilter ? '<button class="btn btn-ghost" type="button" data-action="history-reset">' + icon('refresh', 16) + ' 重置筛选</button>' : '') + '<a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始学习</a></div></div>';
+      var emptyTitle = rangeLimited ? rangeLabel + '没有符合条件的复习记录' : '没有符合条件的复习记录';
+      var emptyDesc = hasFilter
+        ? (rangeLimited ? '试试放宽时间范围、评分或清空搜索词；也可能更早的记录没有显示，可点「查看全部时间」。' : '试试放宽时间范围、评分或清空搜索词。')
+        : (rangeLimited ? '当前只查看' + rangeLabel + '的记录，更早的复习记录可能还没显示。可点「查看全部时间」后再确认。' : '完成一次学习后，这里会出现每张卡片的评分记录。');
+      return summary + '<div class="empty"><b>' + esc(emptyTitle) + '</b><p>' + esc(emptyDesc) + '</p>' +
+        '<div class="empty-actions">' + (rangeLimited ? '<button class="btn btn-ghost" type="button" data-action="history-show-all">' + icon('clock', 16) + ' 查看全部时间</button>' : '') + (hasFilter ? '<button class="btn btn-ghost" type="button" data-action="history-reset">' + icon('refresh', 16) + ' 重置筛选</button>' : '') + '<a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始学习</a></div></div>';
     }
     var rows = res.rows.map(function (row) {
       var r = row.r, n = row.note;
-      var next = r.intervalAfter > 0 ? S.fmtInterval(r.intervalAfter) : '—';
+      var next = FUI.intervalAfterText(r);
       return '<tr>' +
         '<td class="his-time">' + esc(C.fmtDateTime(r.ts)) + '</td>' +
         '<td class="his-card"><button class="link-card" type="button" data-action="open-card" data-card="' + row.card.id + '">' + esc(n ? n.front : '（笔记已丢失）') + '</button></td>' +
@@ -105,6 +111,11 @@
       if (action === 'history-page') {
         var p = parseInt(el.getAttribute('data-page'), 10);
         if (p >= 1) { st.page = p; root.FApp.rerender(false); if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} } }
+        return true;
+      }
+      if (action === 'history-show-all') {
+        st.range = '0'; st.page = 1;
+        root.FApp.rerender(true);
         return true;
       }
       if (action === 'history-reset') {

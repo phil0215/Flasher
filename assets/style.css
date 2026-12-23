@@ -106,7 +106,7 @@ button { font-family: inherit; }
 img, svg { max-width: 100%; }
 .ic { flex: 0 0 auto; display: inline-block; vertical-align: -0.18em; }
 
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 2px; }
 
 .hidden { display: none !important; }
 .only-mobile { display: none !important; }
@@ -300,8 +300,8 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .select-sm { width: auto; padding: 6px 26px 6px 10px; font-size: 13px; border-radius: 10px; }
 .select-lg { padding: 11px 30px 11px 14px; font-size: 15px; }
 .input:focus, .select:focus, .textarea:focus {
-  border-color: var(--primary); background-color: var(--surface);
-  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .18);
+  border-color: var(--primary-ink); background-color: var(--surface);
+  box-shadow: 0 0 0 3px rgba(var(--primary-ink-rgb), .22);
 }
 
 .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
@@ -635,7 +635,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
   padding: 0 12px; color: var(--text-3);
 }
-.search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .15); }
+.search-box:focus-within { border-color: var(--primary-ink); box-shadow: 0 0 0 3px rgba(var(--primary-ink-rgb), .22); }
 .search-input { border: none !important; background: transparent !important; box-shadow: none !important; padding: 10px 0; flex: 1; min-width: 0; }
 .browse-selects { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -664,7 +664,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
   padding: 11px 14px; background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--r-md);
 }
-.card-row.selected { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(var(--primary-rgb), .15); }
+.card-row.selected { border-color: var(--primary-ink); box-shadow: 0 0 0 2px rgba(var(--primary-ink-rgb), .18); }
 .row-check {
   appearance: none; -webkit-appearance: none; margin: 0; padding: 0;
   width: 18px; height: 18px; flex: 0 0 auto; position: relative;
@@ -964,10 +964,12 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .rail {
     position: fixed; left: 0; top: 0; bottom: 0;
     width: 258px; flex-basis: 258px;
-    transform: translateX(-105%); transition: transform .22s ease;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform .22s ease, visibility 0s linear .22s;
     box-shadow: 12px 0 40px rgba(0, 0, 0, .2);
   }
-  html.rail-open .rail { transform: none; }
+  html.rail-open .rail { transform: none; visibility: visible; transition: transform .22s ease, visibility 0s linear 0s; }
   html.rail-open .rail-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(10, 14, 22, .45); }
   html.rail-collapsed .rail { width: 258px; flex-basis: 258px; }
   .rail-foot { display: none; }
@@ -1025,6 +1027,8 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .modal-mask { padding: 5vh 10px 20px; }
   /* 让上一页 / 下一页留在同一行，页码信息单独居中放下一行，避免手机端分页被拆成三行 */
   .pagination .page-info { order: 3; width: 100%; text-align: center; margin: 4px 0 0; }
+  /* 手机端分页按钮放大到 44px 触控目标，避免 34px 小按钮难以点中 */
+  .page-btn { min-width: 44px; height: 44px; font-size: 16px; }
   /* iOS Safari 聚焦小于 16px 的输入框会自动放大页面，移动端表单控件统一 16px */
   .input, .select, .textarea, .pal-input { font-size: 16px; }
   .stat-value { font-size: 20px; }

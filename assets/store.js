@@ -48,6 +48,7 @@
     monthRevCounts: [],
     monthCheckDays: 0,
     storageWarning: '',
+    lastPersistOk: true,
 
     init: function () {
       this.state = DB.load();
@@ -61,6 +62,7 @@
 
     persist: function () {
       var ok = DB.save(this.state);
+      this.lastPersistOk = ok;
       var err = typeof DB.getSaveError === 'function' ? DB.getSaveError() : '';
       this.storageWarning = ok ? '' : ('本机存储写入失败（' + (err || '浏览器存储不可用') + '）：本次修改只保留在当前页面，关闭页面就会丢失，请立即到「设置」里导出备份。');
       this.refresh();
@@ -99,10 +101,10 @@
         }
       });
 
-      // 今日已引入的新卡（按卡片所在牌组）与今日已完成的“复习”次数
+      // 今日已引入的新卡（按卡片所在牌组）与今日已完成的“复习”次数。
+      // 今日已学过的新卡即使随后被暂停，也已占用当天的新卡名额，不能把名额退回去再抽一张。
       var introducedToday = {};
       state.cards.forEach(function (c) {
-        if (c.suspended === 1) return;
         if (c.firstDay === t && raw[c.deckId]) introducedToday[c.deckId] = (introducedToday[c.deckId] || 0) + 1;
       });
       var reviewToday = {};
@@ -518,7 +520,7 @@
       var cardDeck = {};
       state.cards.forEach(function (c) {
         cardDeck[c.id] = c.deckId;
-        if (c.suspended === 0 && c.firstDay === t && idset[c.deckId]) introduced[c.deckId] = (introduced[c.deckId] || 0) + 1;
+        if (c.firstDay === t && idset[c.deckId]) introduced[c.deckId] = (introduced[c.deckId] || 0) + 1;
       });
       var reviewToday = {};
       state.revlog.forEach(function (r) {
@@ -540,7 +542,8 @@
           var nq = Math.max(0, d.newPerDay - (introduced[id] || 0));
           for (var i = 0; i < np.length && i < nq; i++) newSel.push(np[i]);
         });
-        if (!newOrderRandom) newSel.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+        if (newOrderRandom) shuffle(newSel);
+        else newSel.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
         var nOut = newSel.map(function (c) { return c.id; });
         if (o.limit > 0) nOut = nOut.slice(0, o.limit);
         return nOut;
@@ -597,7 +600,8 @@
         var rq2 = Math.max(0, d.revPerDay - (reviewToday[id] || 0));
         for (var j = 0; j < rp.length && j < rq2; j++) revSel.push(rp[j]);
       });
-      if (!newOrderRandom) newSel2.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+      if (newOrderRandom) shuffle(newSel2);
+      else newSel2.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
       revSel.sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
 
       var queue = learn.concat(newSel2, revSel);
@@ -765,11 +769,16 @@
         .sort(function (a, b) { return b.count - a.count || a.tag.localeCompare(b.tag, 'zh'); });
     },
 
-    // 最近一次评分的映射：cardId -> { grade, ts, elapsed }
+    // 最近一次评分的映射：cardId -> { grade, ts, elapsed, lastAgainTs }
     lastGrades: function () {
       var map = {};
       var rev = this.state.revlog.slice().sort(function (a, b) { return a.ts - b.ts || a.id - b.id; });
-      rev.forEach(function (r) { map[r.cardId] = { grade: r.grade, ts: r.ts, elapsed: r.elapsed }; });
+      rev.forEach(function (r) {
+        var row = map[r.cardId] || { grade: r.grade, ts: r.ts, elapsed: r.elapsed, lastAgainTs: 0 };
+        row.grade = r.grade; row.ts = r.ts; row.elapsed = r.elapsed;
+        if (r.grade === S.G_AGAIN) row.lastAgainTs = r.ts;
+        map[r.cardId] = row;
+      });
       return map;
     },
 
@@ -784,7 +793,8 @@
         if (c.lapses > 0 || (last && last.grade === S.G_AGAIN)) {
           out.push({
             card: c, lapses: c.lapses, lastGrade: last ? last.grade : -1,
-            lastTs: last ? last.ts : 0, lastElapsed: last ? last.elapsed : 0
+            lastTs: last ? last.ts : 0, lastElapsed: last ? last.elapsed : 0,
+            lastAgainTs: last ? (last.lastAgainTs || (last.grade === S.G_AGAIN ? last.ts : 0)) : 0
           });
         }
       }
