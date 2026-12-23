@@ -71,7 +71,7 @@
     return '<aside class="rail" id="rail" aria-label="主导航">' +
       '<a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">星</span><span class="brand-text nav-label"><b>星卡片</b><small>Flasher</small></span></a>' +
       '<nav class="rail-nav">' + groups + '</nav>' +
-      '<div class="rail-foot"><button class="rail-toggle" type="button" data-action="toggle-rail" aria-label="收起或展开侧栏">' + C.icon('menu', 16) + '<span class="nav-label">收起侧栏</span></button><span class="rail-ver nav-label">v2.0.0</span></div>' +
+      '<div class="rail-foot"><button class="rail-toggle" type="button" data-action="toggle-rail" aria-label="收起侧栏">' + C.icon('menu', 16) + '<span class="nav-label">收起侧栏</span></button><span class="rail-ver nav-label">v2.0.0</span></div>' +
       '</aside><div class="rail-backdrop" data-action="toggle-rail" aria-hidden="true"></div>';
   }
 
@@ -124,7 +124,9 @@
       if (active) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
     C.$$('.tab-item').forEach(function (el) {
-      el.classList.toggle('active', el.getAttribute('data-tab') === info.tab);
+      var tabActive = el.getAttribute('data-tab') === info.tab;
+      el.classList.toggle('active', tabActive);
+      if (tabActive) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
     var topNew = document.getElementById('topNewBtn');
     if (topNew) topNew.classList.toggle('hidden', !!(def && def.hideNew));
@@ -152,6 +154,11 @@
     if (keepScroll !== false && root.scrollTo) root.scrollTo(0, y);
   }
 
+  function syncRailToggleLabel() {
+    var btn = document.querySelector('.rail-toggle');
+    if (btn) btn.setAttribute('aria-label', document.documentElement.classList.contains('rail-collapsed') ? '展开侧栏' : '收起侧栏');
+  }
+
   function toggleRail() {
     var de = document.documentElement;
     var mobile = false;
@@ -162,6 +169,7 @@
       de.classList.toggle('rail-collapsed');
       C.lsSet('flasher_rail_collapsed', de.classList.contains('rail-collapsed') ? '1' : '0');
     }
+    syncRailToggleLabel();
   }
 
   function toggleTheme() {
@@ -267,6 +275,9 @@
   function openPalette() {
     var host = document.getElementById('paletteRoot');
     if (!host) return;
+    // 弹窗 / 抽屉打开时不叠加命令面板，避免两层 dialog 抢焦点
+    var mr0 = document.getElementById('modalRoot'), dr0 = document.getElementById('drawerRoot');
+    if ((mr0 && mr0.innerHTML) || (dr0 && dr0.innerHTML)) return;
     if (!paletteOpen) paletteLastFocus = document.activeElement;
     host.innerHTML = '<div class="pal-mask" data-pal-mask><div class="palette" role="dialog" aria-modal="true" aria-label="搜索与跳转">' +
       '<div class="pal-head">' + C.icon('search', 18) + '<input id="paletteInput" class="pal-input" placeholder="搜索页面、卡片或操作…" autocomplete="off" spellcheck="false">' +
@@ -275,6 +286,7 @@
       '<div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>' +
       '</div></div>';
     paletteOpen = true;
+    document.documentElement.classList.add('has-palette');
     paletteIndex = 0;
     renderPaletteResults('');
     var inp = document.getElementById('paletteInput');
@@ -285,6 +297,7 @@
     var host = document.getElementById('paletteRoot');
     if (host) host.innerHTML = '';
     paletteOpen = false;
+    document.documentElement.classList.remove('has-palette');
     var prev = paletteLastFocus; paletteLastFocus = null;
     if (prev && document.contains(prev) && prev.focus) { try { prev.focus({ preventScroll: true }); } catch (e) { try { prev.focus(); } catch (e2) {} } }
   }
@@ -449,6 +462,7 @@
     buildShell();
     bindGlobal();
     if (C.lsGet('flasher_rail_collapsed', '0') === '1') document.documentElement.classList.add('rail-collapsed');
+    syncRailToggleLabel();
     if (defs[current] && defs[current].init) {
       try { defs[current].init(currentCtx); } catch (e3) {}
     }

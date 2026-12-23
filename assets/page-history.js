@@ -60,7 +60,7 @@
     pickDeck: function () { return st.deckId; },
     init: function (ctx) {
       st = {
-        deckId: parseInt(ctx.deck, 10) || 0,
+        deckId: FUI.validDeckId(ctx.deck),
         grade: ['0', '1', '2', '3'].indexOf(ctx.grade) >= 0 ? ctx.grade : '',
         range: ['7', '30', '90', '0'].indexOf(ctx.range) >= 0 ? ctx.range : '30',
         q: ctx.q || '', page: 1, pageSize: 20

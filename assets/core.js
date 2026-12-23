@@ -339,6 +339,8 @@
   }
   function trapFocusKey(ev) {
     if (ev.key !== 'Tab') return;
+    // 命令面板有自己的焦点圈定，避免和弹窗 / 抽屉的 Trap 互相抢焦点
+    if (document.querySelector('#paletteRoot .palette')) return;
     var container = null;
     var mr = document.getElementById('modalRoot');
     if (mr && mr.querySelector('.modal')) container = mr.querySelector('.modal');

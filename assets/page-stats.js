@@ -13,9 +13,9 @@
     var st = Store.state.settings;
     var goal = Math.max(1, st.dailyGoal || 50);
     var tiles = [
-      { label: '复习总次数', value: Store.totalRevs(), sub: '次评分', icon: 'history' },
-      { label: '累计学习时长', value: C.fmtDuration(Store.totalElapsedSec()).replace(/\s+/g, ''), sub: '按每题用时汇总', icon: 'clock' },
-      { label: '平均每题用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()).replace(/\s+/g, '') : '—', sub: '秒 / 张', icon: 'zap' },
+      { label: '评分总次数', value: Store.totalRevs(), sub: '含新卡与复习', icon: 'history' },
+      { label: '累计学习时长', value: C.fmtDuration(Store.totalElapsedSec()).replace(/\s+/g, ''), sub: '按每次评分用时汇总', icon: 'clock' },
+      { label: '平均每次用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()).replace(/\s+/g, '') : '—', sub: '秒 / 次评分', icon: 'zap' },
       { label: '保持率', value: Store.retention < 0 ? '—' : C.fmtPercent(Math.round(Store.retention * 100), 100), sub: '近 30 天复习阶段', icon: 'target' },
       { label: '连续打卡', value: Store.streak + ' 天', sub: '今日已学 ' + Store.todayRevDone + ' / ' + goal, icon: 'check' },
       { label: '卡片总数', value: Store.totalCards, sub: '不含已暂停', icon: 'cards' }
@@ -29,15 +29,15 @@
     var days = Store.dailyCounts(30);
     var vals = days.map(function (d) { return d.count; });
     var labels = days.map(function (d) { return dayLabel(d.day); });
-    return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 近 30 天复习量</h2><span class="card-hint">单位：张</span></div>' +
-      FCharts.bars(vals, labels, { height: 168, highlight: days.length - 1, unit: ' 张', yAxis: true, ariaLabel: '近 30 天每日复习张数', emptyText: '近 30 天还没有复习记录' }) +
+    return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 近 30 天评分量</h2><span class="card-hint">单位：次</span></div>' +
+      FCharts.bars(vals, labels, { height: 168, highlight: days.length - 1, unit: ' 次', yAxis: true, ariaLabel: '近 30 天每日评分次数', emptyText: '近 30 天还没有评分记录' }) +
       '</section>';
   }
 
   function renderHeatmap() {
     var days = Store.heatmap(182);
-    return '<section class="card"><div class="card-head"><h2>' + icon('target', 18) + ' 近 26 周热力图</h2><span class="card-hint">按天统计复习张数</span></div>' +
-      FCharts.heatmap(days, { title: '近 26 周复习热力图' }) + '</section>';
+    return '<section class="card"><div class="card-head"><h2>' + icon('target', 18) + ' 近 26 周评分热力图</h2><span class="card-hint">按天统计评分次数</span></div>' +
+      FCharts.heatmap(days, { title: '近 26 周评分热力图' }) + '</section>';
   }
 
   function renderGradeDonut() {
@@ -71,8 +71,8 @@
     var f = Store.forecast(14);
     var labels = f.map(function (_, i) { return i === 0 ? '今天' : (i === 1 ? '明天' : (i === 2 ? '后天' : '+' + i)); });
     var sum = f.reduce(function (a, b) { return a + b; }, 0);
-    return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 到期预测</h2><span class="card-hint">未来 14 天 · 共 ' + sum + ' 张</span></div>' +
-      FCharts.bars(f, labels, { height: 160, showValues: true, highlight: 0, unit: ' 张', ariaLabel: '未来 14 天每日到期卡片数', emptyText: '未来 14 天没有到期卡片' }) +
+    return '<section class="card"><div class="card-head"><h2>' + icon('clock', 18) + ' 到期预测</h2><span class="card-hint" title="只统计当前处于复习阶段的卡片，不含新卡与学习中">仅复习卡 · 共 ' + sum + ' 张</span></div>' +
+      FCharts.bars(f, labels, { height: 160, showValues: true, highlight: 0, unit: ' 张', ariaLabel: '未来 14 天每日到期的复习卡数量（不含新卡与学习中）', emptyText: '未来 14 天没有到期的复习卡' }) +
       '</section>';
   }
 
@@ -81,8 +81,8 @@
     var labels = ['1 天', '2–3 天', '4–7 天', '8–21 天', '≥22 天'];
     var colors = ['var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
     var items = b.map(function (v, i) { return { label: labels[i], value: v, color: colors[i] }; });
-    return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 评分后的间隔分布</h2><span class="card-hint">全部复习记录</span></div>' +
-      (Store.totalRevs() === 0 ? '<div class="chart-empty">还没有复习记录</div>' : FCharts.hbars(items, { showShare: true })) + '</section>';
+    return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 评分后的间隔分布</h2><span class="card-hint" title="按每次评分后的间隔统计，不含评分后仍在学习步骤、间隔为 0 的记录">全部评分记录</span></div>' +
+      (Store.totalRevs() === 0 ? '<div class="chart-empty">还没有评分记录</div>' : FCharts.hbars(items, { showShare: true })) + '</section>';
   }
 
   function renderDecks() {
@@ -116,10 +116,10 @@
     render: function () {
       Store.refresh();
       var empty = Store.totalRevs() === 0;
-      var head = '<div class="page-head"><div><h1>' + icon('stats', 22) + ' 学习统计</h1><p class="page-desc">复习量、保持率、热力图、到期预测与间隔分布，全部由本机复习记录实时计算。</p></div>' +
+      var head = '<div class="page-head"><div><h1>' + icon('stats', 22) + ' 学习统计</h1><p class="page-desc">评分量、保持率、热力图、到期预测与间隔分布，全部由本机复习记录实时计算。</p></div>' +
         '<div class="page-actions"><a class="btn btn-ghost btn-sm" href="history.html">' + icon('history', 15) + ' 复习记录</a><a class="btn btn-primary btn-sm" href="study.html">' + icon('play', 15) + ' 开始学习</a></div></div>';
       var notice = empty
-        ? '<section class="card tip-card"><span class="tip-ic">' + icon('info', 16) + '</span><p>还没有复习记录：完成一次学习或载入示例数据后，下面的图表才会有数据。<button class="link-btn" type="button" data-action="seed-demo">载入示例数据</button></p></section>'
+        ? '<section class="card tip-card"><span class="tip-ic">' + icon('info', 16) + '</span><p>还没有评分记录：完成一次学习或载入示例数据后，下面的图表才会有数据。<button class="link-btn" type="button" data-action="seed-demo">载入示例数据</button></p></section>'
         : '';
       return '<div class="page page-stats">' + head + notice + kpiTiles() +
         '<div class="stats-col">' +

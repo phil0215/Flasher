@@ -17,7 +17,7 @@
 
       var html = '<div class="page page-help">' +
         '<div class="page-head"><div><h1>' + icon('book', 22) + ' 使用指南</h1><p class="page-desc">星卡片（Flasher）网页版 v2.0.0：本地优先的记忆卡应用，和鸿蒙端共用同一套 SM-2 调度与备份格式。</p></div>' +
-        '<div class="page-actions"><a class="btn btn-primary btn-sm" href="index.html">' + icon('home', 15) + ' 回到工作台</a></div></div>' +
+        '<div class="page-actions"><a class="btn btn-primary btn-sm" href="index.html">' + icon('home', 15) + ' 回到工作台</a></div></div>' + toc +
 
         '<section class="card help-section" id="help-start"><h2>快速上手</h2>' +
           '<ol class="help-steps">' +
@@ -46,10 +46,10 @@
           '<div class="table-wrap"><table class="help-table"><thead><tr><th>模式</th><th>抽取范围</th><th>是否改调度</th></tr></thead><tbody>' +
             [['今日到期', '到期的学习中卡片（按到期时间排序）→ 各牌组按每日新卡上限取新卡 → 各牌组按每日复习上限取到期复习卡。', '改'],
              ['只学新卡', '只看没学过的新卡，按每个牌组的每日新卡上限与顺序抽取。', '改'],
-             ['只复习到期', '只抽今天到期的复习卡，不引入新卡。', '改'],
+             ['只复习到期', '只抽今天到期的复习卡，不引入新卡，受各牌组每日复习上限限制。', '改'],
              ['错题重练', '遗忘过（lapses>0）或最近一次评分为「重来」的卡片。', '改'],
-             ['随机练习', '在范围内随机抽卡，适合考前速刷。', '不改（不写复习记录）'],
-             ['专项练习', '只抽复习阶段的卡片随机练习，不改调度。', '不改（不写复习记录）']].map(function (r) {
+             ['随机练习', '在范围内随机抽卡，适合考前速刷。', '不改，不写记录'],
+             ['专项练习', '只抽复习阶段的卡片随机练习，不改调度。', '不改，不写记录']].map(function (r) {
               return '<tr><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td></tr>';
             }).join('') +
           '</tbody></table></div>' +
@@ -77,8 +77,8 @@
         '<section class="card help-section" id="help-data"><h2>数据与备份</h2>' +
           '<ul class="help-list">' +
             '<li>数据保存在浏览器的 localStorage（键名 <code>flasher_web_v1</code>），不需要登录，也不会自动上传到任何服务器。</li>' +
-            '<li>「设置 → 数据」可以导出 JSON 备份（包含 decks / notes / cards / revlog / seq），也可以导出笔记 CSV（牌组、正面、背面、标签、创建时间）。</li>' +
-            '<li>导入备份会替换当前全部数据，并按新编号重新挂载；导入前建议先导出当前备份。</li>' +
+            '<li>「设置 → 数据」可以导出 JSON 备份（包含 decks / noteTypes / notes / cards / revlog；其中 noteTypes 是兼容占位），也可以导出笔记 CSV（牌组、正面、背面、标签、创建时间）。</li>' +
+            '<li>导入备份会把内容<b>追加</b>到当前数据，自动重新编号，不会覆盖或删除已有牌组与卡片；导入前建议先导出当前备份。</li>' +
             '<li>清理浏览器缓存、更换浏览器、使用无痕窗口都会丢失本机数据，请定期导出 JSON 备份。</li>' +
             '<li>星标（marked）与设置属于本机显示偏好，JSON 备份只包含牌组、笔记、卡片与复习记录。</li>' +
           '</ul></section>' +
@@ -92,15 +92,14 @@
 
         '<section class="card help-section" id="help-faq"><h2>常见问题</h2>' +
           '<details><summary>为什么有些卡片今天学了一次就不再出现？</summary><p>学习中的卡片（再次出现在队列里的那些）要等到下一次到期时间才会展示；如果剩余队列都是还没到期的学习中卡片，本次学习会直接结算，等几分钟后再点「开始今日学习」就能看到它们。</p></details>' +
-          '<details><summary>导出 JSON 备份能导入鸿蒙端吗？</summary><p>字段结构一致（decks、notes、cards、revlog、seq），鸿蒙端和网页版共用同一份契约。网页版导出文件中的 noteTypes 是兼容用的占位结构，导入时会忽略。</p></details>' +
+          '<details><summary>导出 JSON 备份能导入鸿蒙端吗？</summary><p>字段结构一致（顶层为 decks、noteTypes、notes、cards、revlog），鸿蒙端和网页版共用同一份备份格式。网页版导出文件中的 noteTypes 是兼容用的占位结构，导入时会忽略；自增编号由接收端重新分配。</p></details>' +
           '<details><summary>为什么统计页的「保持率」显示 —？</summary><p>保持率只统计近 30 天复习阶段的评分（不含新卡和首次学习的评分）。如果近 30 天还没有复习阶段的记录，就显示「—」，避免用学习初期的数据造成误解。</p></details>' +
           '<details><summary>删除牌组会发生什么？</summary><p>删除牌组会连同其所有子牌组下的卡片、笔记与复习记录一起删除，无法恢复。删除前会弹窗确认并显示受影响的卡片数量。</p></details>' +
           '<details><summary>怎么快速开始体验？</summary><p>在「工作台」空状态、「牌组」页或「设置 → 数据」里点「载入示例数据」，会追加 SAT 高频词、易混词、英语语法、数学公式 4 个牌组、30 张卡片和近 21 天的复习记录。</p></details>' +
         '</section>' +
 
-        '<p class="help-foot">星卡片 · Flasher 网页版 v2.0.0 · 本地优先 · 数据仅保存在当前浏览器</p>' +
         '</div>';
-      return toc + html;
+      return html;
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

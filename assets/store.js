@@ -147,14 +147,19 @@
       this.todayDue = todayDue;
       this.totalCards = state.cards.filter(function (c) { return c.suspended !== 1; }).length;
 
-      // 近 367 天每日学习数
+      // 近 367 天每日评分次数（用于趋势 / 连续打卡），以及今日 / 昨日实际学过的卡片数（去重）
       var fromDay = t - 366;
       var dayCount = {};
+      var todaySet = {}, yestSet = {};
+      var cardIds = {};
+      state.cards.forEach(function (c) { cardIds[c.id] = true; });
       state.revlog.forEach(function (r) {
         if (r.day >= fromDay && r.day <= t) dayCount[r.day] = (dayCount[r.day] || 0) + 1;
+        if (r.day === t && cardIds[r.cardId]) todaySet[r.cardId] = true;
+        else if (r.day === t - 1 && cardIds[r.cardId]) yestSet[r.cardId] = true;
       });
-      this.todayRevDone = dayCount[t] || 0;
-      this.yesterdayRevDone = dayCount[t - 1] || 0;
+      this.todayRevDone = Object.keys(todaySet).length;
+      this.yesterdayRevDone = Object.keys(yestSet).length;
 
       var streak = 0;
       var cursor = dayCount[t] ? t : t - 1;
@@ -631,9 +636,11 @@
       var ts = Date.now();
       S.applyGrade(card, grade, deck, ts);
       var revlogId = DB.nextId(this.state, 'revlog');
+      // 学习 / 重学步骤中还没有天级间隔：intervalAfter 记 0，避免把重学卡保留的旧间隔误记成新间隔
+      var inSteps = card.state === S.STATE_LEARN || card.state === S.STATE_RELEARN;
       this.state.revlog.push({
         id: revlogId, cardId: card.id, ts: ts, day: card.lastDay, grade: grade,
-        intervalAfter: card.interval, elapsed: Math.max(0, Math.round(elapsedSec)),
+        intervalAfter: inSteps ? 0 : card.interval, elapsed: Math.max(0, Math.round(elapsedSec)),
         phase: wasReview ? 1 : 0
       });
       this.persist();
@@ -714,7 +721,10 @@
           for (var k = 0; k < qTokens.length; k++) { if (hay.indexOf(qTokens[k]) < 0) { okAll = false; break; } }
           if (!okAll) continue;
         }
-        list.push({ card: c, note: n, stateKey: stKey });
+        list.push({
+          card: c, note: n, stateKey: stKey,
+          lastGrade: (opts.needLastGrade && lastGrades && lastGrades[c.id]) ? lastGrades[c.id].grade : -1
+        });
       }
       var sort = opts.sort || 'created';
       var dir = opts.desc ? -1 : 1;
@@ -903,7 +913,7 @@
     },
 
     // 与鸿蒙端统计页同口径：5 档（1 天 / 2–3 天 / 4–7 天 / 8–21 天 / ≥22 天）。
-    // 评分后 intervalAfter 最小为 1（新卡 / 学习中记录为 0 会被跳过），旧的「<1 天」桶永远是 0，已移除。
+    // 学习步骤中的评分 intervalAfter 记为 0 会被跳过；毕业 / 复习评分记录实际天级间隔。
     intervalBuckets: function () {
       var out = [0, 0, 0, 0, 0];
       this.state.revlog.forEach(function (r) {

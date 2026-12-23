@@ -22,7 +22,7 @@
 
   function makeState(cfg) {
     return {
-      phase: 'setup', deckId: cfg.deckId || 0, count: cfg.count || 20, tag: cfg.tag || '',
+      phase: 'setup', deckId: cfg.deckId || 0, count: cfg.count != null ? cfg.count : 20, tag: cfg.tag || '',
       queue: [], idx: 0, revealed: false, results: [], startTs: 0, cardShownAt: 0,
       reason: '', fromWrong: false
     };
@@ -107,6 +107,7 @@
             }).join('') + '</select></div>' +
             '<div class="field"><label for="qzTag">标签筛选</label><select class="select" id="qzTag" data-quiz="tag"><option value="">全部标签</option>' +
               tags.map(function (t) { return '<option value="' + esc(t.tag) + '"' + (q.tag === t.tag ? ' selected' : '') + '>#' + esc(t.tag) + '（' + t.count + '）</option>'; }).join('') +
+              (q.tag && tags.every(function (t) { return t.tag !== q.tag; }) ? '<option value="' + esc(q.tag) + '" selected>#' + esc(q.tag) + '（0）</option>' : '') +
             '</select></div>' +
           '</div>' +
         '</section>' +
@@ -199,9 +200,10 @@
     title: '随机抽查',
     init: function (ctx) {
       clearTimer();
+      var c = parseInt(ctx.count, 10);
       q = makeState({
-        deckId: parseInt(ctx.deck, 10) || 0,
-        count: parseInt(ctx.count, 10) || 20,
+        deckId: FUI.validDeckId(ctx.deck),
+        count: (!isNaN(c) && c >= 0) ? c : 20,
         tag: ctx.tag || ''
       });
     },

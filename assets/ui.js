@@ -52,6 +52,12 @@
     return rows.length > 0 ? rows[0].deck.id : (Store.state.decks[0] ? Store.state.decks[0].id : 1);
   }
 
+  // URL 里的牌组 id 若已失效（旧书签 / 牌组被删），回落到全部牌组，避免下拉显示“全部”却筛 0 条
+  function validDeckId(raw) {
+    var id = parseInt(raw, 10) || 0;
+    return id > 0 && Store.getDeck(id) ? id : 0;
+  }
+
   function fval(form, name) {
     var el = form && form.elements ? form.elements[name] : null;
     return el ? String(el.value == null ? '' : el.value) : '';
@@ -193,9 +199,10 @@
     var rows = Store.revlogOfCard(cardId, 12);
     if (rows.length === 0) return '<div class="empty-inline">还没有复习记录，开始学习后这里会出现做题轨迹。</div>';
     return '<ol class="trail-list">' + rows.map(function (r) {
+      var intervalText = r.intervalAfter > 0 ? S.fmtInterval(r.intervalAfter) : '—';
       return '<li>' + gradePill(r.grade) +
         '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span>' +
-        '<span class="trail-meta">间隔 ' + esc(S.fmtInterval(Math.max(1, r.intervalAfter))) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span>' +
+        '<span class="trail-meta">间隔 ' + esc(intervalText) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span>' +
         '</li>';
     }).join('') + '</ol>';
   }
@@ -217,7 +224,7 @@
           '<div><span>到期</span><b>' + esc(vm.dueLabel) + '</b></div>' +
           '<div><span>牌组</span><b>' + (deck ? '<a href="deck.html?id=' + deck.id + '">' + esc(deck.name) + '</a>' : '—') + '</b></div>' +
           '<div><span>难度系数</span><b>' + c.ease.toFixed(2) + '</b></div>' +
-          '<div><span>当前间隔</span><b>' + (c.interval > 0 ? esc(S.fmtInterval(c.interval)) : '—') + '</b></div>' +
+          '<div><span>当前间隔</span><b>' + (c.state === S.STATE_RELEARN && c.interval > 0 ? '重学中（原 ' + esc(S.fmtInterval(c.interval)) + '）' : (c.interval > 0 ? esc(S.fmtInterval(c.interval)) : '—')) + '</b></div>' +
           '<div><span>学习步骤</span><b>' + (c.state === S.STATE_NEW ? '未开始' : ('第 ' + (c.step + 1) + ' 步')) + '</b></div>' +
           '<div><span>遗忘次数</span><b>' + c.lapses + '</b></div>' +
           '<div><span>创建时间</span><b>' + esc(C.fmtDate(c.created)) + '</b></div>' +
@@ -301,6 +308,7 @@
     tagChips: tagChips,
     deckOptions: deckOptions,
     defaultDeckId: defaultDeckId,
+    validDeckId: validDeckId,
     excludeTree: excludeTree,
     openDeckDialog: openDeckDialog,
     openNoteDialog: openNoteDialog,

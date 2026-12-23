@@ -35,7 +35,7 @@
       { label: '今日已学', value: Store.todayRevDone, unit: '张', icon: 'check' },
       { label: '今日待学', value: Store.todayDue, unit: '张', icon: 'clock' },
       { label: '保持率', value: ret, unit: '近 30 天', icon: 'target' },
-      { label: '卡片总数', value: Store.totalCards, unit: '张', icon: 'cards' }
+      { label: '在学卡片', value: Store.totalCards, unit: '张', icon: 'cards' }
     ];
     return '<section class="stat-grid" aria-label="核心数据">' + tiles.map(function (t) {
       return '<div class="stat-tile"><span class="stat-ic">' + icon(t.icon, 16) + '</span><div class="stat-body"><span class="stat-label">' + esc(t.label) + '</span><b class="stat-value">' + esc(String(t.value)) + '<small>' + esc(t.unit) + '</small></b></div></div>';
@@ -89,7 +89,8 @@
   }
 
   function renderWeakCard() {
-    var weak = Store.weakCards(5);
+    var weakAll = Store.weakCards(0);
+    var weak = weakAll.slice(0, 5);
     var body;
     if (weak.length === 0) {
       body = '<div class="empty-inline">暂无错题记录。复习时评为「重来」的卡片会出现在这里。</div>';
@@ -104,7 +105,7 @@
       }).join('') + '</ul>' +
         '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="wrong.html">' + icon('wrong', 15) + ' 查看全部错题</a></div>';
     }
-    return '<section class="card"><div class="card-head"><h2>' + icon('wrong', 18) + ' 薄弱卡片</h2>' + (weak.length ? '<span class="count-badge warn">' + weak.length + '</span>' : '') + '</div>' + body + '</section>';
+    return '<section class="card"><div class="card-head"><h2>' + icon('wrong', 18) + ' 薄弱卡片</h2>' + (weakAll.length ? '<span class="count-badge warn">' + weakAll.length + '</span>' : '') + '</div>' + body + '</section>';
   }
 
   function renderRecent() {

@@ -41,7 +41,10 @@
   function dataStats() {
     var s = Store.state;
     var bytes = 0;
-    try { bytes = JSON.stringify(s).length; } catch (e) {}
+    try {
+      var json = JSON.stringify(s);
+      bytes = (typeof Blob !== 'undefined') ? new Blob([json]).size : json.length;
+    } catch (e) {}
     var size = bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(2) + ' MB' : (bytes >= 1024 ? (bytes / 1024).toFixed(1) + ' KB' : bytes + ' B');
     var rows = [
       ['牌组', s.decks.length + ' 个'],
@@ -89,6 +92,9 @@
           '<div class="seg" role="group" aria-label="字号">' + segBtn('set-fontscale', 'std', st.fontScale === 'lg' ? '' : 'std', '标准') + segBtn('set-fontscale', 'lg', st.fontScale === 'lg' ? 'lg' : '', '大号') + '</div></div>' +
       '</section>';
 
+      var lmOpts = [0, 10, 15, 25, 45];
+      if (lmOpts.indexOf(Number(st.limitMinutes)) < 0) lmOpts.push(Number(st.limitMinutes));
+      lmOpts.sort(function (a, b) { return a - b; });
       var learning = '<section class="card settings-card" id="set-learning">' +
         '<div class="card-head"><h2>' + icon('zap', 18) + ' 学习</h2></div>' +
         '<div class="form-grid">' +
@@ -102,7 +108,7 @@
             '<option value="random"' + (st.newOrder === 'random' ? ' selected' : '') + '>随机顺序</option></select>' +
             '<span class="hint">学习设置页里可以临时覆盖</span></div>' +
           '<div class="field"><label for="set-limitMinutes">默认限时</label><select id="set-limitMinutes" class="select" data-setting="limitMinutes">' +
-            [0, 10, 15, 25, 45].map(function (v) { return '<option value="' + v + '"' + (Number(st.limitMinutes) === v ? ' selected' : '') + '>' + (v === 0 ? '不限时' : v + ' 分钟') + '</option>'; }).join('') + '</select>' +
+            lmOpts.map(function (v) { return '<option value="' + v + '"' + (Number(st.limitMinutes) === v ? ' selected' : '') + '>' + (v === 0 ? '不限时' : v + ' 分钟') + '</option>'; }).join('') + '</select>' +
             '<span class="hint">学习时长到点后自动结算</span></div>' +
         '</div>' +
       '</section>';
@@ -179,7 +185,11 @@
         return;
       }
       if (t.id === 'importFile') {
-        if (t.files && t.files[0]) handleImport(t.files[0]);
+        if (t.files && t.files[0]) {
+          var picked = t.files[0];
+          try { t.value = ''; } catch (e) {}
+          handleImport(picked);
+        }
         return;
       }
       var key = t.getAttribute ? t.getAttribute('data-setting') : null;

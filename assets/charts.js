@@ -70,7 +70,7 @@
       total += d.count;
       if (d.count > 0) active++;
       if (d.count > max) max = d.count;
-      var tip = C.fmtMonthDay(d.day) + ' · ' + d.count + ' 张';
+      var tip = C.fmtMonthDay(d.day) + ' · ' + d.count + ' 次';
       cells += '<i class="hm-cell lv' + level(d.count) + '" title="' + esc(tip) + '"></i>';
     }
     var gridCols = '';
@@ -79,11 +79,11 @@
       gridCols += 'minmax(9px,1fr) ';
       monthCells += '<span class="hm-month">' + esc(monthLabels[c2] || '') + '</span>';
     }
-    var html = '<div class="heatmap" role="img" aria-label="' + esc((opts.title || '热力图') + '：共 ' + total + ' 张，活跃 ' + active + ' 天，单日最多 ' + max + ' 张') + '">' +
+    var html = '<div class="heatmap" role="img" aria-label="' + esc((opts.title || '热力图') + '：共 ' + total + ' 次评分，活跃 ' + active + ' 天，单日最多 ' + max + ' 次') + '">' +
       '<div class="hm-months" style="grid-template-columns:' + gridCols + '">' + monthCells + '</div>' +
       '<div class="hm-body"><div class="hm-days" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>' +
       '<div class="hm-grid" style="grid-template-columns:' + gridCols + '">' + cells + '</div></div>' +
-      '<div class="hm-foot"><span class="hm-meta">共 ' + total + ' 张 · 活跃 ' + active + ' 天 · 单日最高 ' + max + ' 张</span>' +
+      '<div class="hm-foot"><span class="hm-meta">共 ' + total + ' 次 · 活跃 ' + active + ' 天 · 单日最高 ' + max + ' 次</span>' +
       '<span class="hm-legend">少 <i class="hm-cell lv0"></i><i class="hm-cell lv1"></i><i class="hm-cell lv2"></i><i class="hm-cell lv3"></i><i class="hm-cell lv4"></i> 多</span></div>' +
       '</div>';
     return html;
@@ -95,7 +95,7 @@
     values = (values || []).map(function (v) { return Number(v) || 0; });
     labels = labels || [];
     var H = opts.height || 168;
-    var W = 640;
+    var W = (root.innerWidth && root.innerWidth <= 680) ? Math.max(300, root.innerWidth - 40) : 640;
     var padL = opts.yAxis ? 30 : 10, padR = 10, padT = opts.showValues ? 20 : 10, padB = labels.length ? 24 : 8;
     if (!values.length) return '<div class="chart-empty">' + esc(opts.emptyText || '暂无数据') + '</div>';
     var rawMax = Math.max.apply(null, values);
@@ -111,7 +111,7 @@
     var gap = n > 60 ? 0.8 : (n > 30 ? 1.4 : (n > 14 ? 2.5 : 5));
     var bw = Math.max(1.5, step - gap);
     var rects = '';
-    var labelStep = n > 30 ? 7 : (n > 14 ? 3 : (n > 8 ? 2 : 1));
+    var labelStep = n > 30 ? 7 : (n > 14 ? (W < 480 ? 7 : 3) : (n > 8 ? 2 : 1));
     for (var i = 0; i < n; i++) {
       var v = values[i];
       var h = max > 0 ? (v / max) * plotH : 0;

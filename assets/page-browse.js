@@ -71,13 +71,13 @@
       var vm = { stateKey: row.stateKey, stateLabel: S.stateLabel(c.state, c.suspended) };
       var checked = !!st.selected[c.id];
       return '<div class="card-row' + (checked ? ' selected' : '') + '" data-row="' + c.id + '">' +
-        '<input type="checkbox" class="row-check" data-action="browse-check" data-id="' + c.id + '"' + (checked ? ' checked' : '') + ' aria-label="选择卡片">' +
+        '<input type="checkbox" class="row-check" data-action="browse-check" data-id="' + c.id + '"' + (checked ? ' checked' : '') + ' aria-label="选择卡片：' + esc(String((n && n.front) || '').slice(0, 40) || ('#' + c.id)) + '">' +
         '<button class="row-main" type="button" data-action="open-card" data-card="' + c.id + '">' +
           '<span class="row-front">' + esc(n ? n.front : '（笔记已丢失）') + '</span>' +
           '<span class="row-sub">' + esc(deck ? deck.name : '未知牌组') + (n && n.tags ? ' · ' + esc(n.tags) : '') + '</span>' +
         '</button>' +
         '<div class="row-meta">' + FUI.statePill(vm) +
-          (Store.isMarked(c.id) ? '<span class="star-flag" title="已星标">' + icon('star', 13) + '</span>' : '') +
+          (Store.isMarked(c.id) ? '<span class="star-flag" role="img" aria-label="已星标" title="已星标">' + icon('star', 13) + '</span>' : '') +
           '<span class="row-due">' + esc(S.dueLabel(c)) + '</span>' +
           (c.lapses > 0 ? '<span class="row-lapses" title="遗忘次数">遗忘 ' + c.lapses + '</span>' : '') +
         '</div>' +
@@ -98,10 +98,10 @@
     var cur = first && Store.getDeck(first.deckId) ? first.deckId : FUI.defaultDeckId();
     C.openModal(
       '<div class="modal-head"><h2>移动 ' + ids.length + ' 张卡片</h2><button class="icon-btn" type="button" data-modal-close aria-label="关闭">' + icon('x') + '</button></div>' +
-      '<div class="modal-body"><div class="field"><label for="bulkMoveSelect">目标牌组</label><select id="bulkMoveSelect" class="select">' + FUI.deckOptions(cur) + '</select></div>' +
+      '<div class="modal-body"><div class="field"><label for="bulkMoveSelect">目标牌组</label><select id="bulkMoveSelect" class="select" data-autofocus>' + FUI.deckOptions(cur) + '</select></div>' +
       '<p class="hint">移动只改变卡片所属牌组，不改变复习进度。</p></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>取消</button><button class="btn btn-primary" type="button" data-action="browse-bulk-move-ok">移动</button></div>',
-      { small: true, noFocus: true }
+      { small: true }
     );
   }
 
@@ -127,7 +127,7 @@
     pickDeck: function () { return st.deckId > 0 ? st.deckId : 0; },
     init: function (ctx) {
       st = {
-        q: ctx.q || '', deckId: parseInt(ctx.deck, 10) || 0, state: ctx.state || 'all', tag: ctx.tag || '',
+        q: ctx.q || '', deckId: FUI.validDeckId(ctx.deck), state: ctx.state || 'all', tag: ctx.tag || '',
         sort: 'created', desc: true, page: 1, pageSize: 20, selected: {}
       };
       if (!STATES.some(function (s) { return s.k === st.state; })) st.state = 'all';
@@ -144,6 +144,7 @@
           '<select class="select select-sm" data-browse="deckId" aria-label="按牌组筛选">' + FUI.deckOptions(st.deckId, { all: true }) + '</select>' +
           '<select class="select select-sm" data-browse="tag" aria-label="按标签筛选"><option value="">全部标签</option>' +
             tags.map(function (t) { return '<option value="' + esc(t.tag) + '"' + (st.tag === t.tag ? ' selected' : '') + '>#' + esc(t.tag) + '（' + t.count + '）</option>'; }).join('') +
+            (st.tag && tags.every(function (t) { return t.tag !== st.tag; }) ? '<option value="' + esc(st.tag) + '" selected>#' + esc(st.tag) + '</option>' : '') +
           '</select>' +
           '<select class="select select-sm" data-browse="sort" aria-label="排序方式">' +
             SORTS.map(function (s) { return '<option value="' + s[0] + '"' + (st.sort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') +
@@ -152,7 +153,7 @@
           '<select class="select select-sm" data-browse="pageSize" aria-label="每页数量">' + PAGE_SIZES.map(function (n) { return '<option value="' + n + '"' + (st.pageSize === n ? ' selected' : '') + '>每页 ' + n + ' 张</option>'; }).join('') + '</select>' +
         '</div>' +
         '<div class="chip-row" role="group" aria-label="按状态筛选">' + STATES.map(function (s) {
-          return '<button class="filter-chip' + (st.state === s.k ? ' active' : '') + '" type="button" data-action="browse-state" data-state="' + s.k + '">' + s.label + '</button>';
+          return '<button class="filter-chip' + (st.state === s.k ? ' active' : '') + '" type="button" data-action="browse-state" data-state="' + s.k + '" aria-pressed="' + (st.state === s.k) + '">' + s.label + '</button>';
         }).join('') + '</div>' +
       '</div>';
       var bulk = '<div class="bulk-bar' + (selCount > 0 ? ' show' : '') + '">' +
@@ -199,7 +200,7 @@
         return true;
       }
       if (action === 'browse-clear-q') { st.q = ''; st.page = 1; root.FApp.rerender(true); return true; }
-      if (action === 'browse-reset') { st.q = ''; st.state = 'all'; st.tag = ''; st.page = 1; root.FApp.rerender(true); return true; }
+      if (action === 'browse-reset') { st.q = ''; st.deckId = 0; st.state = 'all'; st.tag = ''; st.page = 1; root.FApp.rerender(true); return true; }
       if (action === 'browse-check') {
         var id = parseInt(el.getAttribute('data-id'), 10) || 0;
         if (id > 0) {
@@ -222,26 +223,29 @@
         var ids = selectedIds();
         var deck = Store.getDeck(target);
         if (ids.length === 0 || !deck) { C.toast('请选择目标牌组', 'err'); return true; }
-        Store.moveCards(ids, target);
+        var moved = Store.moveCards(ids, target);
         C.closeModal();
         st.selected = {};
-        C.toast('已移动 ' + ids.length + ' 张卡片到「' + deck.name + '」', 'ok');
+        if (moved > 0) C.toast('已移动 ' + moved + ' 张卡片到「' + deck.name + '」', 'ok');
+        else C.toast('所选卡片已经在「' + deck.name + '」中，无需移动');
         root.FApp.rerender(true);
         return true;
       }
       if (action === 'browse-bulk-suspend') {
         var ids2 = selectedIds(); if (ids2.length === 0) return true;
-        Store.suspendCards(ids2, true);
+        var paused = Store.suspendCards(ids2, true);
         st.selected = {};
-        C.toast('已暂停 ' + ids2.length + ' 张卡片', 'ok');
+        if (paused > 0) C.toast('已暂停 ' + paused + ' 张卡片', 'ok');
+        else C.toast('所选卡片已经是暂停状态');
         root.FApp.rerender(true);
         return true;
       }
       if (action === 'browse-bulk-resume') {
         var ids3 = selectedIds(); if (ids3.length === 0) return true;
-        Store.suspendCards(ids3, false);
+        var resumed = Store.suspendCards(ids3, false);
         st.selected = {};
-        C.toast('已恢复 ' + ids3.length + ' 张卡片', 'ok');
+        if (resumed > 0) C.toast('已恢复 ' + resumed + ' 张卡片', 'ok');
+        else C.toast('所选卡片已经在学习队列中');
         root.FApp.rerender(true);
         return true;
       }

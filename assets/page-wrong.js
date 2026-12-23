@@ -36,7 +36,7 @@
     title: '错题回顾',
     pickDeck: function () { return st.deckId; },
     init: function (ctx) {
-      st = { deckId: parseInt(ctx.deck, 10) || 0, sort: ['lapses', 'recent', 'elapsed'].indexOf(ctx.sort) >= 0 ? ctx.sort : 'lapses', page: 1, pageSize: 15 };
+      st = { deckId: FUI.validDeckId(ctx.deck), sort: ['lapses', 'recent', 'elapsed'].indexOf(ctx.sort) >= 0 ? ctx.sort : 'lapses', page: 1, pageSize: 15 };
     },
     render: function () {
       Store.refresh();
@@ -56,7 +56,7 @@
         '<div class="page-actions">' +
           (deck ? '<a class="btn btn-ghost btn-sm" href="wrong.html">查看全部牌组错题</a>' : '') +
           (all.length > 0
-            ? '<a class="btn btn-primary" href="' + practiceHref + '">' + icon('play', 16) + ' 重练错题（' + (st.deckId > 0 ? all.length : '今日队列内') + '）</a>'
+            ? '<a class="btn btn-primary" href="' + practiceHref + '">' + icon('play', 16) + ' 重练错题（' + all.length + ' 张）</a>'
             : '<button class="btn btn-primary" type="button" disabled>' + icon('play', 16) + ' 重练错题</button>') +
         '</div>' +
       '</div>';

@@ -174,7 +174,8 @@
       return fmtMinutes(remain / 60000) + '后';
     }
     var diff = c.dueDay - t;
-    if (diff <= 0) return '今天到期';
+    if (diff < 0) return '已逾期 ' + fmtInterval(-diff);
+    if (diff === 0) return '今天到期';
     return fmtInterval(diff) + '后';
   }
 

@@ -183,7 +183,7 @@
     st.results.forEach(function (r) {
       if (r.grade >= 0 && r.grade < 4) counts[r.grade]++;
       elapsedSum += r.elapsed || 0;
-      if (r.grade >= S.G_GOOD) correct++; else wrongIds.push(r.cardId);
+      if (r.grade >= S.G_GOOD) correct++; else if (wrongIds.indexOf(r.cardId) < 0) wrongIds.push(r.cardId);
     });
     var pend = (!isNoSched() && Store.learningPending) ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
     return {
@@ -215,7 +215,7 @@
     }
     C.openConfirm({
       title: '结束本次学习？',
-      message: '已完成的 ' + st.results.length + ' 张评分会保留，未完成的不记录。',
+      message: '已完成的 ' + st.results.length + ' 次评分会保留，未完成的不记录。',
       okText: '结束并查看小结', cancelText: '继续学习',
       onOk: function () { finish('exit'); }
     });
@@ -223,7 +223,7 @@
 
   // ---------- 弹窗：题号导航 / 当前卡片轨迹 ----------
   function openNav() {
-    var html = '<div class="modal-head"><h2>题号导航 <small>' + (st.idx + 1) + ' / ' + st.queue.length + '</small></h2><button class="icon-btn" type="button" data-modal-close aria-label="关闭">' + icon('x') + '</button></div>' +
+    var html = '<div class="modal-head"><h2>题号导航 <small>' + (st.idx + 1) + ' / ' + st.queue.length + '</small></h2><button class="icon-btn" type="button" data-modal-close data-autofocus aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="modal-body">' +
       '<div class="nav-legend"><span><i class="nav-dot cur"></i>当前</span><span><i class="nav-dot done"></i>已评分</span><span><i class="nav-dot todo"></i>未开始</span></div>' +
       '<div class="nav-grid">' + st.queue.map(function (id, i) {
@@ -235,22 +235,22 @@
       }).join('') + '</div>' +
       '<p class="hint">按顺序作答；已评分的卡片可以通过「撤销」回退，学习中未到期的卡片会自动排到队尾。</p>' +
       '</div>';
-    C.openModal(html, { noFocus: true });
+    C.openModal(html, { small: true });
   }
 
   function openTrail() {
     var card = st.phase === 'running' ? Store.getCard(st.queue[st.idx]) : null;
     var rows = card ? Store.revlogOfCard(card.id, 12) : [];
     var note = card ? Store.getNote(card.noteId) : null;
-    var html = '<div class="modal-head"><h2>做题轨迹 <small>' + esc(note ? String(note.front).slice(0, 24) : '') + '</small></h2><button class="icon-btn" type="button" data-modal-close aria-label="关闭">' + icon('x') + '</button></div>' +
+    var html = '<div class="modal-head"><h2>做题轨迹 <small>' + esc(note ? String(note.front).slice(0, 24) : '') + '</small></h2><button class="icon-btn" type="button" data-modal-close data-autofocus aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="modal-body">' +
       (rows.length === 0
         ? '<div class="empty-inline">这张卡片还没有复习记录。</div>'
         : '<ol class="trail-list">' + rows.map(function (r) {
-            return '<li>' + FUI.gradePill(r.grade) + '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span><span class="trail-meta">间隔 ' + esc(S.fmtInterval(Math.max(1, r.intervalAfter))) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
+            return '<li>' + FUI.gradePill(r.grade) + '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span><span class="trail-meta">间隔 ' + esc(r.intervalAfter > 0 ? S.fmtInterval(r.intervalAfter) : '—') + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
           }).join('') + '</ol>') +
       '</div>';
-    C.openModal(html, { small: true, noFocus: true });
+    C.openModal(html, { small: true });
   }
 
   // ---------- 渲染：设置 ----------
@@ -402,7 +402,7 @@
         '<div class="summary-main">' +
           '<span class="eyebrow">' + esc(modeLabel) + ' · 学习小结</span>' +
           '<h1>' + (sm.total === 0 ? '本次没有评分记录' : (sm.accuracy >= 0.8 ? '表现不错！' : (sm.accuracy >= 0.6 ? '继续巩固' : '需要多练几遍'))) + '</h1>' +
-          '<p class="page-desc">' + esc(reasonText) + ' · 共 ' + sm.total + ' 张 · 用时 ' + esc(C.fmtDuration(Math.round((sm.wallMs || 0) / 1000))) + '（答题 ' + esc(C.fmtDuration(sm.elapsedSum)) + '）</p>' +
+          '<p class="page-desc">' + esc(reasonText) + ' · 共 ' + sm.total + ' 次评分 · 用时 ' + esc(C.fmtDuration(Math.round((sm.wallMs || 0) / 1000))) + '（答题 ' + esc(C.fmtDuration(sm.elapsedSum)) + '）</p>' +
           pendingHtml +
           '<ul class="grade-summary">' + [0, 1, 2, 3].map(function (g) {
             return '<li><span class="pill g-' + g + '">' + names[g] + '</span><b>' + sm.counts[g] + '</b></li>';
@@ -431,9 +431,9 @@
       var minVal = hasMin ? parseInt(ctx.min, 10) : NaN;
       var defaultLimit = Math.max(0, parseInt(Store.state.settings.limitMinutes, 10) || 0);
       st = makeState({
-        deckId: parseInt(ctx.deck, 10) || 0,
+        deckId: FUI.validDeckId(ctx.deck),
         mode: mode,
-        limit: parseInt(ctx.limit, 10) || 0,
+        limit: Math.max(0, parseInt(ctx.limit, 10) || 0),
         order: ctx.order === 'created' || ctx.order === 'random' ? ctx.order : '',
         tag: ctx.tag || '',
         timeLimit: (Number.isFinite(minVal) && minVal >= 0) ? minVal : defaultLimit

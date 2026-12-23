@@ -67,9 +67,11 @@
         '</div>' +
       '</div>';
 
+      var cardParts = '新卡 ' + counts.newCount + ' · 学习中 ' + (counts.learnCount + counts.relearnCount) + ' · 复习 ' + (counts.young + counts.mature);
+      if (counts.suspended > 0) cardParts += ' · 暂停 ' + counts.suspended;
       var tiles = [
         { label: '待学', value: vm.due, sub: '学习中 ' + vm.dueLearn + ' · 新卡 ' + vm.dueNew + ' · 复习 ' + vm.dueRev, cls: 'hot' },
-        { label: '卡片总数', value: counts.total, sub: '新卡 ' + counts.newCount + ' · 学习中 ' + (counts.learnCount + counts.relearnCount), cls: '' },
+        { label: '全部卡片', value: counts.total, sub: cardParts, cls: '' },
         { label: '复习中', value: counts.young + counts.mature, sub: '年轻 ' + counts.young + ' · 成熟 ' + counts.mature, cls: '' },
         { label: '已暂停', value: counts.suspended, sub: '可在卡片浏览里恢复', cls: '' }
       ];
@@ -117,7 +119,7 @@
           : '<ul class="mini-list">' + weakRows.map(function (row) {
               return '<li><button class="mini-item" type="button" data-action="open-card" data-card="' + row.card.id + '">' +
                 '<span class="mini-front">' + esc(row.note ? row.note.front : '（笔记已丢失）') + '</span>' +
-                '<span class="mini-meta"><small>遗忘 ' + row.card.lapses + ' 次</small>' + FUI.statePill(Store.cardVM(row.card)) + '</span></button></li>';
+                '<span class="mini-meta">' + (row.lastGrade >= 0 ? FUI.gradePill(row.lastGrade) : '') + '<small>遗忘 ' + row.card.lapses + ' 次</small></span></button></li>';
             }).join('') + '</ul>' +
             '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="study.html?deck=' + id + '&mode=wrong">' + icon('play', 15) + ' 重练错题</a></div>') +
         '</section>';
