@@ -1,0 +1,275 @@
+// 星卡片网页版 · 随机抽查（自测「会 / 不会」→ 正确率 + 错题重做）
+(function (root) {
+  'use strict';
+  var C = root.FCore, S = root.FScheduler, Store = root.FStore, FUI = root.FUI;
+  var icon = C.icon, esc = C.esc;
+
+  var q = makeState({});
+  var qTimerId = 0;
+
+  function clearTimer() {
+    if (qTimerId) { try { root.clearInterval(qTimerId); } catch (e) {} qTimerId = 0; }
+  }
+
+  function startTimer() {
+    clearTimer();
+    if (root.setInterval) qTimerId = root.setInterval(function () {
+      if (q.phase !== 'running') { clearTimer(); return; }
+      var el = document.getElementById('quizTimer');
+      if (el) el.textContent = timerText();
+    }, 500);
+  }
+
+  function makeState(cfg) {
+    return {
+      phase: 'setup', deckId: cfg.deckId || 0, count: cfg.count || 20, tag: cfg.tag || '',
+      queue: [], idx: 0, revealed: false, results: [], startTs: 0, cardShownAt: 0,
+      reason: '', fromWrong: false
+    };
+  }
+
+  function drawQueue() {
+    return Store.buildQueue(q.deckId, { mode: 'random', tag: q.tag, limit: q.count });
+  }
+
+  function timerText() {
+    if (!q.startTs) return '00:00';
+    return C.fmtTimer(Math.floor((Date.now() - q.startTs) / 1000));
+  }
+
+  function start(ids, fromWrong) {
+    q.queue = ids.slice();
+    q.idx = 0; q.revealed = false; q.results = [];
+    q.startTs = Date.now(); q.cardShownAt = Date.now();
+    q.phase = 'running'; q.fromWrong = !!fromWrong;
+    startTimer();
+    root.FApp.rerender(false);
+    if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function answer(ok) {
+    if (q.phase !== 'running' || !q.revealed) return;
+    var card = Store.getCard(q.queue[q.idx]);
+    if (!card) { q.idx++; next(); return; }
+    var elapsed = Math.max(0, Math.round((Date.now() - q.cardShownAt) / 1000));
+    // 抽查不改调度、不写复习记录
+    Store.gradeCard(card, ok ? S.G_EASY : S.G_AGAIN, Store.getDeck(card.deckId), elapsed, true);
+    q.results.push({ cardId: card.id, ok: !!ok, elapsed: elapsed });
+    q.idx++;
+    next();
+  }
+
+  function next() {
+    if (q.idx >= q.queue.length) { finish(); return; }
+    q.revealed = false;
+    q.cardShownAt = Date.now();
+    root.FApp.rerender(true);
+  }
+
+  function finish() {
+    clearTimer();
+    q.phase = 'summary';
+    root.FApp.rerender(false);
+    if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function redoWrong() {
+    var wrong = q.results.filter(function (r) { return !r.ok; }).map(function (r) { return r.cardId; });
+    if (wrong.length === 0) { C.toast('没有错题啦'); return; }
+    start(wrong, true);
+  }
+
+  function undo() {
+    if (q.phase !== 'running' || q.results.length === 0) return;
+    q.results.pop();
+    q.idx = Math.max(0, q.idx - 1);
+    // 若当前 idx 已经越过队列末尾（刚结算前），回退到上一题
+    if (q.idx >= q.queue.length) q.idx = q.queue.length - 1;
+    q.revealed = true;
+    q.cardShownAt = Date.now();
+    C.toast('已撤销上一题');
+    root.FApp.rerender(true);
+  }
+
+  function renderSetup() {
+    var preview = drawQueue();
+    var tags = Store.tagList();
+    var counts = [10, 20, 30, 50, 0];
+    if (counts.indexOf(q.count) < 0) counts.push(q.count);
+    return '<div class="page page-quiz">' +
+      '<div class="page-head"><div><h1>' + icon('shuffle', 22) + ' 随机抽查</h1><p class="page-desc">随机抽一组卡片自测：先自己想答案，再显示背面，点「会」或「不会」。抽查不改调度、不写复习记录。</p></div></div>' +
+      '<div class="quiz-setup">' +
+        '<section class="card">' +
+          '<div class="form-grid">' +
+            '<div class="field"><label>牌组</label><select class="select" data-quiz="deckId">' + FUI.deckOptions(q.deckId, { all: true, allLabel: '全部牌组' }) + '</select></div>' +
+            '<div class="field"><label>抽题数量</label><select class="select" data-quiz="count">' + counts.sort(function (a, b) { return a - b; }).map(function (v) {
+              return '<option value="' + v + '"' + (v === q.count ? ' selected' : '') + '>' + (v === 0 ? '全部卡片' : v + ' 张') + '</option>';
+            }).join('') + '</select></div>' +
+            '<div class="field"><label>标签筛选</label><select class="select" data-quiz="tag"><option value="">全部标签</option>' +
+              tags.map(function (t) { return '<option value="' + esc(t.tag) + '"' + (q.tag === t.tag ? ' selected' : '') + '>#' + esc(t.tag) + '（' + t.count + '）</option>'; }).join('') +
+            '</select></div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="card study-preview-card">' +
+          '<div class="preview-num"><b>' + preview.length + '</b><span>张卡片可抽</span></div>' +
+          '<div class="preview-actions">' +
+            (preview.length > 0
+              ? '<button class="btn btn-primary btn-lg" type="button" data-action="quiz-start">' + icon('shuffle', 18) + ' 开始抽查</button>'
+              : '<button class="btn btn-primary btn-lg" type="button" disabled>' + icon('shuffle', 18) + ' 开始抽查</button><p class="hint">没有可抽查的卡片：换个牌组 / 标签，或先添加卡片。</p>') +
+          '</div>' +
+        '</section>' +
+      '</div></div>';
+  }
+
+  function renderRunning() {
+    var card = Store.getCard(q.queue[q.idx]);
+    if (!card) return renderSetup();
+    var vm = Store.cardVM(card);
+    var pos = q.idx + 1, total = q.queue.length;
+    var pct = Math.round(q.idx / Math.max(1, total) * 100);
+    return '<div class="page page-quiz page-quiz-run">' +
+      '<div class="study-top card">' +
+        '<div class="study-top-left"><span class="pill mode-pill">' + (q.fromWrong ? '错题重做' : '随机抽查') + '</span>' +
+          (vm.deck ? '<a class="study-deck" href="deck.html?id=' + vm.deck.id + '">' + esc(vm.deck.name) + '</a>' : '') + '</div>' +
+        '<div class="study-progress-text"><b>' + pos + '</b> / ' + total + '</div>' +
+        '<div class="study-top-right">' +
+          '<span class="study-timer" id="quizTimer">' + esc(timerText()) + '</span>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="quiz-undo"' + (q.results.length ? '' : ' disabled') + '>' + icon('undo', 15) + '<span>撤销</span></button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="quiz-exit">' + icon('x', 15) + '<span>退出</span></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="bar study-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
+      '<article class="study-card card">' +
+        '<div class="study-card-meta">' + FUI.statePill(vm) + (vm.tags ? '<span class="tag-row">' + FUI.tagChips(vm.tags) + '</span>' : '') + '</div>' +
+        '<div class="study-face front"><span class="face-tag">正面</span><div class="study-text">' + C.nl2br(vm.front) + '</div></div>' +
+        (q.revealed
+          ? '<div class="study-face back"><span class="face-tag">背面</span><div class="study-text">' + C.nl2br(vm.back || '（空白背面）') + '</div></div>' +
+            '<div class="quiz-answer-row">' +
+              '<button class="btn quiz-no" type="button" data-action="quiz-answer" data-ok="0">' + icon('x', 18) + ' 不会 <kbd>1</kbd></button>' +
+              '<button class="btn quiz-yes" type="button" data-action="quiz-answer" data-ok="1">' + icon('check', 18) + ' 会 <kbd>2</kbd></button>' +
+            '</div>'
+          : '<div class="reveal-row"><button class="btn btn-primary btn-lg" type="button" data-action="quiz-reveal">' + icon('eye', 18) + ' 显示答案 <kbd>Space</kbd></button></div>') +
+      '</article>' +
+      '<p class="study-keys">快捷键：<kbd>Space</kbd> 显示答案 · <kbd>1</kbd> 不会 · <kbd>2</kbd> 会 · <kbd>Z</kbd> 撤销 · <kbd>Esc</kbd> 退出</p>' +
+      '</div>';
+  }
+
+  function renderSummary() {
+    var total = q.results.length;
+    var ok = q.results.filter(function (r) { return r.ok; }).length;
+    var pct = total > 0 ? Math.round(ok / total * 100) : 0;
+    var elapsedSum = q.results.reduce(function (a, r) { return a + (r.elapsed || 0); }, 0);
+    var ring = root.FCharts ? root.FCharts.ring({ size: 140, stroke: 12, percent: total > 0 ? ok / total : 0, big: ok + '/' + total, sub: '答对题数', ariaLabel: '答对 ' + ok + ' 题，共 ' + total + ' 题' }) : '<b>' + ok + '/' + total + '</b>';
+    var wrong = q.results.filter(function (r) { return !r.ok; });
+    var rows = q.results.map(function (r, i) {
+      var c = Store.getCard(r.cardId);
+      var n = c ? Store.getNote(c.noteId) : null;
+      return '<li class="result-row"><span class="result-idx">' + (i + 1) + '</span>' +
+        '<span class="result-front">' + esc(n ? n.front : '（卡片已删除）') + '</span>' +
+        '<span class="pill ' + (r.ok ? 'g-good' : 'g-again') + '">' + (r.ok ? '会' : '不会') + '</span>' +
+        '<span class="result-meta">' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
+    }).join('');
+    var wrongHtml = wrong.length === 0 ? '' :
+      '<section class="card"><div class="card-head"><h2>错题清单</h2><span class="count-badge warn">' + wrong.length + '</span></div><ul class="wrong-review-list">' +
+        wrong.map(function (r) {
+          var c = Store.getCard(r.cardId);
+          var n = c ? Store.getNote(c.noteId) : null;
+          return '<li><b>' + esc(n ? n.front : '（卡片已删除）') + '</b><p>' + C.nl2br(n ? (n.back || '（空白背面）') : '') + '</p></li>';
+        }).join('') + '</ul></section>';
+    return '<div class="page page-quiz page-quiz-summary">' +
+      '<section class="card summary-hero">' +
+        '<div class="summary-ring">' + ring + '</div>' +
+        '<div class="summary-main">' +
+          '<span class="eyebrow">随机抽查 · 结果</span>' +
+          '<h1>' + (total === 0 ? '没有完成任何抽查' : (pct >= 80 ? '掌握得不错！' : (pct >= 60 ? '再巩固一下' : '需要多复习几遍'))) + '</h1>' +
+          '<p class="page-desc">答对 ' + ok + ' 题，答错 ' + (total - ok) + ' 题，正确率 ' + pct + '% · 答题用时 ' + esc(C.fmtDuration(elapsedSum)) + '</p>' +
+          '<div class="hero-actions">' +
+            (wrong.length > 0 ? '<button class="btn btn-primary" type="button" data-action="quiz-redo-wrong">' + icon('refresh', 16) + ' 只重做错题（' + wrong.length + '）</button>' : '') +
+            '<button class="btn btn-ghost" type="button" data-action="quiz-again">' + icon('shuffle', 16) + ' 再抽一组</button>' +
+            '<a class="btn btn-ghost" href="index.html">' + icon('home', 16) + ' 返回工作台</a>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+      (total > 0 ? '<section class="card"><div class="card-head"><h2>逐题结果</h2><span class="count-badge">' + total + '</span></div><ol class="result-list">' + rows + '</ol></section>' : '') +
+      wrongHtml +
+      '</div>';
+  }
+
+  root.FApp.registerPage('quiz', {
+    title: '随机抽查',
+    init: function (ctx) {
+      clearTimer();
+      q = makeState({
+        deckId: parseInt(ctx.deck, 10) || 0,
+        count: parseInt(ctx.count, 10) || 20,
+        tag: ctx.tag || ''
+      });
+    },
+    render: function () {
+      Store.refresh();
+      if (q.phase === 'setup') return renderSetup();
+      if (q.phase === 'running') return renderRunning();
+      return renderSummary();
+    },
+    onChange: function (t) {
+      var field = t && t.getAttribute ? t.getAttribute('data-quiz') : null;
+      if (!field) return;
+      if (field === 'deckId') q.deckId = parseInt(t.value, 10) || 0;
+      else if (field === 'count') q.count = Math.max(0, parseInt(t.value, 10) || 0);
+      else if (field === 'tag') q.tag = t.value || '';
+      else return;
+      root.FApp.rerender(true);
+    },
+    onAction: function (action, el) {
+      if (action === 'quiz-start') {
+        var ids = drawQueue();
+        if (ids.length === 0) { C.toast('没有可抽查的卡片', 'err'); return true; }
+        start(ids, false);
+        return true;
+      }
+      if (action === 'quiz-reveal') {
+        if (q.phase === 'running' && !q.revealed) { q.revealed = true; root.FApp.rerender(true); }
+        return true;
+      }
+      if (action === 'quiz-answer') { answer(el.getAttribute('data-ok') === '1'); return true; }
+      if (action === 'quiz-undo') { undo(); return true; }
+      if (action === 'quiz-exit') {
+        if (q.phase === 'running') {
+          if (q.results.length === 0) { clearTimer(); q.phase = 'setup'; root.FApp.rerender(true); }
+          else finish();
+        }
+        return true;
+      }
+      if (action === 'quiz-redo-wrong') { redoWrong(); return true; }
+      if (action === 'quiz-again') {
+        var again = drawQueue();
+        if (again.length === 0) { C.toast('没有可抽查的卡片', 'err'); return true; }
+        start(again, false);
+        return true;
+      }
+      return false;
+    },
+    onKeydown: function (ev) {
+      if (q.phase === 'running') {
+        if (ev.key === 'Escape') {
+          if (q.results.length === 0) { clearTimer(); q.phase = 'setup'; root.FApp.rerender(true); }
+          else finish();
+          return true;
+        }
+        if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') {
+          if (!q.revealed) { q.revealed = true; root.FApp.rerender(true); }
+          return true;
+        }
+        if (ev.key === '1' || ev.key === '2') { if (q.revealed) answer(ev.key === '2'); return true; }
+        if (ev.key === 'z' || ev.key === 'Z') { undo(); return true; }
+        return false;
+      }
+      if (q.phase === 'summary' && ev.key === 'Enter') {
+        var wrong = q.results.filter(function (r) { return !r.ok; });
+        if (wrong.length > 0) redoWrong(); else { var ids = drawQueue(); if (ids.length > 0) start(ids, false); }
+        return true;
+      }
+      return false;
+    }
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

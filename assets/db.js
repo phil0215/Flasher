@@ -3,10 +3,9 @@
   'use strict';
 
   var KEY = 'flasher_web_v1';
-  var CORRUPT_KEY = 'flasher_web_v1_corrupt';
   var memory = null;
-  var lastSaveError = '';
-  var lastLoadError = '';
+  var loadError = '';
+  var saveError = '';
 
   function now() { return Date.now(); }
 
@@ -132,18 +131,16 @@
 
   function normalizeRevlog(r) {
     var src = r && typeof r === 'object' ? r : {};
-    var out = {
+    return {
       id: num(src.id, 0),
       cardId: num(src.cardId !== undefined ? src.cardId : src.card_id, 0),
       ts: num(src.ts, now()),
       day: num(src.day, 0),
       grade: Math.max(0, Math.min(3, Math.floor(num(src.grade, 0)))),
       intervalAfter: num(src.intervalAfter !== undefined ? src.intervalAfter : src.interval_after, 0),
-      elapsed: Math.max(0, Math.floor(num(src.elapsed, 0)))
+      elapsed: Math.max(0, Math.floor(num(src.elapsed, 0))),
+      phase: src.phase === 0 || src.phase === 1 ? src.phase : undefined
     };
-    // 可选阶段标记：1=复习评分，0=新卡/学习步骤评分（旧备份没有该字段，导出鸿蒙时也不带）
-    if (src.phase === 0 || src.phase === 1) out.phase = src.phase;
-    return out;
   }
 
   function normalizeSettings(s) {
@@ -194,38 +191,43 @@
   }
 
   function load() {
-    lastLoadError = '';
-    var raw = null;
+    loadError = '';
     try {
+      var raw = null;
       if (typeof localStorage !== 'undefined') raw = localStorage.getItem(KEY);
       if (raw === null) raw = memory;
       if (!raw) return defaultState();
       return normalizeState(JSON.parse(raw));
     } catch (e) {
-      var msg = e && e.message ? e.message : String(e);
-      lastLoadError = msg;
-      // 原始坏数据另存一份，避免后续保存直接把它覆盖掉
+      loadError = (e && e.message) ? e.message : '数据解析失败';
+      // 原始数据另存一份，避免后续保存把坏数据彻底覆盖
       try {
-        if (raw && typeof localStorage !== 'undefined') localStorage.setItem(CORRUPT_KEY, raw);
+        if (typeof localStorage !== 'undefined') {
+          var bad = localStorage.getItem(KEY);
+          if (bad) localStorage.setItem(KEY + '_corrupt_' + now(), bad);
+        }
       } catch (e2) {}
       return defaultState();
     }
   }
 
   function save(state) {
-    lastSaveError = '';
     try {
       var text = JSON.stringify(state);
       if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, text);
-      else memory = text;
+      memory = text;
+      saveError = '';
       return true;
     } catch (e) {
-      lastSaveError = (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : '未知错误');
       // 存储不可用（隐私模式/超配额）时仍保持内存状态可用
+      saveError = (e && e.name ? e.name + '：' : '') + ((e && e.message) ? e.message : '存储不可用');
       try { memory = JSON.stringify(state); } catch (e2) {}
       return false;
     }
   }
+
+  function getLoadError() { return loadError; }
+  function getSaveError() { return saveError; }
 
   function nextId(state, kind) {
     state.seq[kind] = (state.seq[kind] || 0) + 1;
@@ -522,13 +524,13 @@
     normalizeState: normalizeState,
     load: load,
     save: save,
-    getSaveError: function () { return lastSaveError; },
-    getLoadError: function () { return lastLoadError; },
     nextId: nextId,
     exportBackup: exportBackup,
     importBackup: importBackup,
     exportNotesCsv: exportNotesCsv,
     reset: reset,
-    seedDemo: seedDemo
+    seedDemo: seedDemo,
+    getLoadError: getLoadError,
+    getSaveError: getSaveError
   };
 })(typeof window !== 'undefined' ? window : globalThis);

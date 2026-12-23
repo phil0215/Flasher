@@ -1,4 +1,4 @@
-// 星卡片网页版业务层：牌组统计、队列构建、评分落库、撤销与统计查询
+// 星卡片网页版业务层：牌组统计、队列构建、评分落库、撤销与各类查询
 (function (root) {
   'use strict';
 
@@ -11,6 +11,15 @@
       var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
     }
     return arr;
+  }
+
+  function normalizeTags(tags) {
+    var parts = String(tags == null ? '' : tags).split(/[\s,，]+/).filter(Boolean);
+    var seen = {}, out = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (!seen[parts[i]]) { seen[parts[i]] = true; out.push(parts[i]); }
+    }
+    return out.join(' ');
   }
 
   // 一条评分记录是否算“复习”（评分前卡片处于复习阶段）。
@@ -52,7 +61,7 @@
       return ok;
     },
 
-    // 重新计算牌组统计与仪表盘数据
+    // 重新计算牌组统计与仪表盘数据（各牌组先按自己的每日上限算“今天还能学多少”，再汇总给父牌组）
     refresh: function () {
       var state = this.state;
       var decks = state.decks;
@@ -87,9 +96,7 @@
       var introducedToday = {};
       state.cards.forEach(function (c) {
         if (c.suspended === 1) return;
-        if (c.firstDay === t && raw[c.deckId]) {
-          introducedToday[c.deckId] = (introducedToday[c.deckId] || 0) + 1;
-        }
+        if (c.firstDay === t && raw[c.deckId]) introducedToday[c.deckId] = (introducedToday[c.deckId] || 0) + 1;
       });
       var reviewToday = {};
       state.revlog.forEach(function (r) {
@@ -98,17 +105,13 @@
         if (d !== undefined && raw[d]) reviewToday[d] = (reviewToday[d] || 0) + 1;
       });
 
-      // 每个牌组先按自己的每日上限算“今天还能学多少”，再原样汇总到父牌组。
-      // 这样首页显示的待学数 = 点「开始学习」实际进入队列的卡片数。
       vms.forEach(function (vm) {
         var d = vm.deck;
         var r = raw[d.id];
         vm.total = r.total;
         vm.dueLearn = r.learn;
-        var revRemain = Math.max(0, d.revPerDay - (reviewToday[d.id] || 0));
-        vm.dueRev = Math.min(r.rev, revRemain);
-        var newRemain = Math.max(0, d.newPerDay - (introducedToday[d.id] || 0));
-        vm.dueNew = Math.min(r.newCount, newRemain);
+        vm.dueRev = Math.min(r.rev, Math.max(0, d.revPerDay - (reviewToday[d.id] || 0)));
+        vm.dueNew = Math.min(r.newCount, Math.max(0, d.newPerDay - (introducedToday[d.id] || 0)));
         vm.due = vm.dueLearn + vm.dueRev + vm.dueNew;
       });
 
@@ -224,7 +227,7 @@
       return depth;
     },
 
-    // 按「父 → 子」顺序展开牌组列表（用于首页列表渲染）
+    // 按「父 → 子」顺序展开牌组列表
     deckRows: function () {
       var decks = this.state.decks;
       var children = {};
@@ -253,6 +256,11 @@
       // 防御环状父子关系：未走访到的剩余牌组按根展示
       decks.forEach(function (d) { if (!visited[d.id]) walk(d, 0); });
       return rows;
+    },
+
+    childrenOf: function (deckId) {
+      return this.state.decks.filter(function (d) { return d.parentId === deckId && d.id !== deckId; })
+        .sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
     },
 
     descendants: function (rootId) {
@@ -317,6 +325,10 @@
       this.state.notes = this.state.notes.filter(function (n) { return liveNotes[n.id]; });
       this.state.revlog = this.state.revlog.filter(function (r) { return !removedCards[r.cardId]; });
       this.state.decks = this.state.decks.filter(function (d) { return !idset[d.id]; });
+      var known = {};
+      this.state.decks.forEach(function (d) { known[d.id] = true; });
+      this.state.decks.forEach(function (d) { if (d.parentId > 0 && !known[d.parentId]) d.parentId = -1; });
+      this.state.marked = (this.state.marked || []).filter(function (cid) { return !removedCards[cid]; });
       if (this.state.decks.length === 0) {
         this.state.decks.push(DB.defaultState().decks[0]);
         this.state.seq.deck = Math.max(this.state.seq.deck, 1);
@@ -330,7 +342,7 @@
       var nid = DB.nextId(this.state, 'note');
       var cid = DB.nextId(this.state, 'card');
       this.state.notes.push({
-        id: nid, deckId: deckId, front: front, back: back, tags: tags || '',
+        id: nid, deckId: deckId, front: front, back: back, tags: normalizeTags(tags),
         modelId: 1, fieldsJson: '', importGuid: '', created: t, modified: t
       });
       this.state.cards.push({
@@ -347,7 +359,7 @@
       n.deckId = deckId;
       n.front = front;
       n.back = back;
-      n.tags = tags || '';
+      n.tags = normalizeTags(tags);
       n.modified = Date.now();
       var c = this.getCardByNote(noteId);
       if (c) c.deckId = deckId;
@@ -362,7 +374,45 @@
       });
       this.state.notes = this.state.notes.filter(function (n) { return n.id !== noteId; });
       this.state.revlog = this.state.revlog.filter(function (r) { return !cardIds[r.cardId]; });
+      this.state.marked = (this.state.marked || []).filter(function (cid) { return !cardIds[cid]; });
       this.persist();
+    },
+
+    // 批量删除卡片（连同笔记与复习记录）
+    deleteCards: function (cardIds) {
+      var idset = {};
+      (cardIds || []).forEach(function (id) { idset[id] = true; });
+      var noteIds = {};
+      var removed = 0;
+      this.state.cards = this.state.cards.filter(function (c) {
+        if (idset[c.id]) { noteIds[c.noteId] = true; removed++; return false; }
+        return true;
+      });
+      this.state.notes = this.state.notes.filter(function (n) { return !noteIds[n.id]; });
+      this.state.revlog = this.state.revlog.filter(function (r) { return !idset[r.cardId]; });
+      this.state.marked = (this.state.marked || []).filter(function (cid) { return !idset[cid]; });
+      this.persist();
+      return removed;
+    },
+
+    // 批量移动卡片到指定牌组
+    moveCards: function (cardIds, deckId) {
+      if (!this.getDeck(deckId)) return 0;
+      var idset = {};
+      (cardIds || []).forEach(function (id) { idset[id] = true; });
+      var moved = 0;
+      var noteTouched = {};
+      this.state.cards.forEach(function (c) {
+        if (idset[c.id] && c.deckId !== deckId) {
+          c.deckId = deckId; moved++;
+          noteTouched[c.noteId] = true;
+        }
+      });
+      this.state.notes.forEach(function (n) {
+        if (noteTouched[n.id]) { n.deckId = deckId; n.modified = Date.now(); }
+      });
+      if (moved > 0) this.persist();
+      return moved;
     },
 
     setSuspend: function (cardId, suspended) {
@@ -372,9 +422,37 @@
       this.persist();
     },
 
+    suspendCards: function (cardIds, suspended) {
+      var idset = {};
+      (cardIds || []).forEach(function (id) { idset[id] = true; });
+      var changed = 0;
+      this.state.cards.forEach(function (c) {
+        var want = suspended ? 1 : 0;
+        if (idset[c.id] && c.suspended !== want) { c.suspended = want; changed++; }
+      });
+      if (changed > 0) this.persist();
+      return changed;
+    },
+
+    // ---------- 星标 ----------
+    isMarked: function (cardId) {
+      return (this.state.marked || []).indexOf(cardId) >= 0;
+    },
+
+    toggleMark: function (cardId) {
+      if (!this.state.marked) this.state.marked = [];
+      var i = this.state.marked.indexOf(cardId);
+      var on;
+      if (i >= 0) { this.state.marked.splice(i, 1); on = false; }
+      else { this.state.marked.push(cardId); on = true; }
+      this.persist();
+      return on;
+    },
+
     // ---------- 学习队列 ----------
-    // 顺序：到期的学习中卡片 → 新卡（每个牌组各自受每日新卡上限约束）→ 到期复习卡（每个牌组各自受每日复习上限约束）
-    buildQueue: function (deckId, cram) {
+    // 旧调用：buildQueue(deckId, false) → 今日到期；buildQueue(deckId, true) → 专项练习（只取复习卡随机）
+    // 新调用：buildQueue(deckId, {mode:'due'|'cram'|'wrong'|'new'|'review'|'random'|'custom', limit, order, tag, queue})
+    buildQueue: function (deckId, opts) {
       var state = this.state;
       var t = S.today();
       var now = Date.now();
@@ -383,32 +461,52 @@
       ids.forEach(function (id) { idset[id] = true; });
       var cards = state.cards.filter(function (c) { return idset[c.deckId] && c.suspended === 0; });
 
-      if (cram) {
-        var pool = cards.filter(function (c) { return c.state === S.STATE_REVIEW; });
-        return shuffle(pool).map(function (c) { return c.id; });
+      if (opts === true) {
+        var cramPool = cards.filter(function (c) { return c.state === S.STATE_REVIEW; });
+        return shuffle(cramPool).map(function (c) { return c.id; });
       }
 
-      var learn = cards.filter(function (c) {
-        return (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs <= now;
-      }).sort(function (a, b) { return (a.dueTs - b.dueTs) || (a.id - b.id); });
+      var o = (opts && typeof opts === 'object') ? opts : {};
+      var mode = o.mode || 'due';
 
-      var newByDeck = {};
-      var revByDeck = {};
-      cards.forEach(function (c) {
-        if (c.state === S.STATE_NEW) {
-          (newByDeck[c.deckId] = newByDeck[c.deckId] || []).push(c);
-        } else if (c.state === S.STATE_REVIEW && c.dueDay <= t) {
-          (revByDeck[c.deckId] = revByDeck[c.deckId] || []).push(c);
-        }
-      });
+      // 标签过滤（任意模式）
+      if (o.tag) {
+        var noteById = {};
+        state.notes.forEach(function (n) { noteById[n.id] = n; });
+        cards = cards.filter(function (c) {
+          var n = noteById[c.noteId];
+          return n && (' ' + n.tags + ' ').indexOf(' ' + o.tag + ' ') >= 0;
+        });
+      }
+
+      if (mode === 'cram') {
+        return shuffle(cards.filter(function (c) { return c.state === S.STATE_REVIEW; })).map(function (c) { return c.id; });
+      }
+      if (mode === 'wrong') {
+        var lastGrade = {};
+        state.revlog.forEach(function (r) { lastGrade[r.cardId] = r.grade; });
+        var wrong = cards.filter(function (c) {
+          return c.lapses > 0 || (lastGrade[c.id] !== undefined && lastGrade[c.id] === S.G_AGAIN);
+        });
+        var wq = shuffle(wrong).map(function (c) { return c.id; });
+        return o.limit > 0 ? wq.slice(0, o.limit) : wq;
+      }
+      if (mode === 'random' || mode === 'all') {
+        var all = shuffle(cards.slice()).map(function (c) { return c.id; });
+        return o.limit > 0 ? all.slice(0, o.limit) : all;
+      }
+      if (mode === 'custom' && Array.isArray(o.queue)) {
+        var valid = {};
+        cards.forEach(function (c) { valid[c.id] = true; });
+        return o.queue.filter(function (id) { return valid[id]; });
+      }
 
       var introduced = {};
+      var isNew = {};
       var cardDeck = {};
       state.cards.forEach(function (c) {
         cardDeck[c.id] = c.deckId;
-        if (c.suspended === 0 && c.firstDay === t && idset[c.deckId]) {
-          introduced[c.deckId] = (introduced[c.deckId] || 0) + 1;
-        }
+        if (c.suspended === 0 && c.firstDay === t && idset[c.deckId]) introduced[c.deckId] = (introduced[c.deckId] || 0) + 1;
       });
       var reviewToday = {};
       state.revlog.forEach(function (r) {
@@ -416,43 +514,78 @@
         var d = cardDeck[r.cardId];
         if (d !== undefined && idset[d]) reviewToday[d] = (reviewToday[d] || 0) + 1;
       });
+      var newOrderRandom = o.order === 'random' || state.settings.newOrder === 'random';
 
-      var newSel = [];
+      if (mode === 'new') {
+        var newByDeck = {};
+        cards.forEach(function (c) { if (c.state === S.STATE_NEW) (newByDeck[c.deckId] = newByDeck[c.deckId] || []).push(c); });
+        var newSel = [];
+        ids.forEach(function (id) {
+          var d = Store.getDeck(id);
+          if (!d) return;
+          var np = (newByDeck[id] || []).slice().sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+          if (newOrderRandom) shuffle(np);
+          var nq = Math.max(0, d.newPerDay - (introduced[id] || 0));
+          for (var i = 0; i < np.length && i < nq; i++) newSel.push(np[i]);
+        });
+        if (!newOrderRandom) newSel.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+        var nOut = newSel.map(function (c) { return c.id; });
+        if (o.limit > 0) nOut = nOut.slice(0, o.limit);
+        return nOut;
+      }
+      if (mode === 'review') {
+        var rev = cards.filter(function (c) { return c.state === S.STATE_REVIEW && (o.includeFuture || c.dueDay <= t); });
+        var rq = shuffle(rev).map(function (c) { return c.id; });
+        return o.limit > 0 ? rq.slice(0, o.limit) : rq;
+      }
+
+      // mode === 'due'：到期的学习中卡片 → 各牌组按自己的每日新卡上限取新卡 → 各牌组按每日复习上限取到期复习卡
+      var learn = cards.filter(function (c) {
+        return (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs <= now;
+      }).sort(function (a, b) { return (a.dueTs - b.dueTs) || (a.id - b.id); });
+
+      var newByDeck2 = {};
+      var revByDeck = {};
+      cards.forEach(function (c) {
+        if (c.state === S.STATE_NEW) (newByDeck2[c.deckId] = newByDeck2[c.deckId] || []).push(c);
+        else if (c.state === S.STATE_REVIEW && c.dueDay <= t) (revByDeck[c.deckId] = revByDeck[c.deckId] || []).push(c);
+      });
+      var newSel2 = [];
       var revSel = [];
       ids.forEach(function (id) {
         var d = Store.getDeck(id);
         if (!d) return;
-        var np = (newByDeck[id] || []).slice().sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+        var np = (newByDeck2[id] || []).slice().sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+        if (newOrderRandom) shuffle(np);
         var nq = Math.max(0, d.newPerDay - (introduced[id] || 0));
-        for (var i = 0; i < np.length && i < nq; i++) newSel.push(np[i]);
+        for (var i = 0; i < np.length && i < nq; i++) newSel2.push(np[i]);
         var rp = (revByDeck[id] || []).slice().sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
-        var rq = Math.max(0, d.revPerDay - (reviewToday[id] || 0));
-        for (var j = 0; j < rp.length && j < rq; j++) revSel.push(rp[j]);
+        var rq2 = Math.max(0, d.revPerDay - (reviewToday[id] || 0));
+        for (var j = 0; j < rp.length && j < rq2; j++) revSel.push(rp[j]);
       });
-      newSel.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
+      if (!newOrderRandom) newSel2.sort(function (a, b) { return (a.created - b.created) || (a.id - b.id); });
       revSel.sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
 
-      var queue = learn.concat(newSel, revSel);
-      return queue.map(function (c) { return c.id; });
+      var queue = learn.concat(newSel2, revSel);
+      var out = queue.map(function (c) { return c.id; });
+      if (o.limit > 0) out = out.slice(0, o.limit);
+      return out;
     },
 
-    // 评分：返回快照与 revlog id 供撤销
+    // 评分：返回快照与 revlog id 供撤销；cram=true 时不改调度、不写 revlog（用于专项练习 / 随机抽查）
     gradeCard: function (card, grade, deck, elapsedSec, cram) {
       var wasReview = card.state === S.STATE_REVIEW;
       var snapshot = JSON.parse(JSON.stringify(card));
+      if (cram) return { snapshot: snapshot, revlogId: -1 };
       var ts = Date.now();
       S.applyGrade(card, grade, deck, ts);
-      var revlogId = -1;
-      if (!cram) {
-        revlogId = DB.nextId(this.state, 'revlog');
-        var entry = {
-          id: revlogId, cardId: card.id, ts: ts, day: card.lastDay, grade: grade,
-          intervalAfter: card.interval, elapsed: Math.max(0, Math.round(elapsedSec)),
-          phase: wasReview ? 1 : 0
-        };
-        this.state.revlog.push(entry);
-        this.persist();
-      }
+      var revlogId = DB.nextId(this.state, 'revlog');
+      this.state.revlog.push({
+        id: revlogId, cardId: card.id, ts: ts, day: card.lastDay, grade: grade,
+        intervalAfter: card.interval, elapsed: Math.max(0, Math.round(elapsedSec)),
+        phase: wasReview ? 1 : 0
+      });
+      this.persist();
       return { snapshot: snapshot, revlogId: revlogId };
     },
 
@@ -469,6 +602,199 @@
       this.persist();
     },
 
+    // ---------- 查询与筛选（浏览 / 错题 / 弹窗） ----------
+    cardVM: function (card) {
+      var note = this.getNote(card.noteId);
+      var deck = this.getDeck(card.deckId);
+      var key = card.suspended === 1 ? 'suspended'
+        : card.state === S.STATE_NEW ? 'new'
+        : card.state === S.STATE_LEARN ? 'learn'
+        : card.state === S.STATE_RELEARN ? 'relearn' : 'review';
+      return {
+        card: card, note: note, deck: deck, stateKey: key,
+        stateLabel: S.stateLabel(card.state, card.suspended),
+        dueLabel: S.dueLabel(card),
+        front: note ? note.front : '（笔记已丢失）',
+        back: note ? note.back : '',
+        tags: note ? note.tags : '',
+        marked: this.isMarked(card.id)
+      };
+    },
+
+    // 浏览筛选：q 关键字（空格分词 AND）、deckId（含子牌组）、state、tag、sort、desc
+    browse: function (opts) {
+      opts = opts || {};
+      var state = this.state;
+      var deckId = Number(opts.deckId) || 0;
+      var ids = deckId > 0 ? this.descendants(deckId) : null;
+      var idset = null;
+      if (ids) { idset = {}; ids.forEach(function (id) { idset[id] = true; }); }
+      var noteById = {};
+      state.notes.forEach(function (n) { noteById[n.id] = n; });
+      var qTokens = String(opts.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      var lastGrade = null;
+      if (opts.needLastGrade) {
+        lastGrade = {};
+        state.revlog.forEach(function (r) { lastGrade[r.cardId] = r.grade; });
+      }
+      var t = S.today();
+      var now = Date.now();
+      var list = [];
+      for (var i = 0; i < state.cards.length; i++) {
+        var c = state.cards[i];
+        if (idset && !idset[c.deckId]) continue;
+        var n = noteById[c.noteId];
+        var stKey = c.suspended === 1 ? 'suspended'
+          : c.state === S.STATE_NEW ? 'new'
+          : c.state === S.STATE_LEARN ? 'learn'
+          : c.state === S.STATE_RELEARN ? 'relearn' : 'review';
+        var st = opts.state || 'all';
+        if (st === 'marked') { if (!this.isMarked(c.id)) continue; }
+        else if (st === 'due') {
+          if (c.suspended === 1) continue;
+          var dueNow = (c.state === S.STATE_NEW) || ((c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs <= now) || (c.state === S.STATE_REVIEW && c.dueDay <= t);
+          if (!dueNow) continue;
+        } else if (st === 'wrong') {
+          if (c.suspended === 1) continue;
+          var lg = lastGrade ? lastGrade[c.id] : undefined;
+          if (!(c.lapses > 0 || lg === S.G_AGAIN)) continue;
+        } else if (st !== 'all' && stKey !== st) continue;
+        if (opts.tag && !(n && (' ' + n.tags + ' ').indexOf(' ' + opts.tag + ' ') >= 0)) continue;
+        if (qTokens.length > 0) {
+          var hay = ((n ? (n.front + ' ' + n.back + ' ' + n.tags) : '')).toLowerCase();
+          var okAll = true;
+          for (var k = 0; k < qTokens.length; k++) { if (hay.indexOf(qTokens[k]) < 0) { okAll = false; break; } }
+          if (!okAll) continue;
+        }
+        list.push({ card: c, note: n, stateKey: stKey });
+      }
+      var sort = opts.sort || 'created';
+      var dir = opts.desc ? -1 : 1;
+      list.sort(function (a, b) {
+        var va, vb;
+        if (sort === 'front') { va = a.note ? a.note.front : ''; vb = b.note ? b.note.front : ''; return dir * String(va).localeCompare(String(vb), 'zh'); }
+        if (sort === 'due') {
+          var dueKey = function (c) {
+            if (c.suspended === 1) return 1e15;
+            if (c.state === S.STATE_NEW) return 1e14;
+            if (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) return c.dueTs;
+            return c.dueDay * 86400000;
+          };
+          va = dueKey(a.card); vb = dueKey(b.card);
+        } else if (sort === 'ease') { va = a.card.ease; vb = b.card.ease; }
+        else if (sort === 'interval') { va = a.card.interval; vb = b.card.interval; }
+        else if (sort === 'lapses') { va = a.card.lapses; vb = b.card.lapses; }
+        else if (sort === 'state') { va = a.card.state; vb = b.card.state; }
+        else { va = a.card.created; vb = b.card.created; }
+        if (va === vb) return dir * (a.card.id - b.card.id);
+        return va < vb ? -dir : dir;
+      });
+      return list;
+    },
+
+    // 所有标签及数量
+    tagList: function () {
+      var map = {};
+      this.state.notes.forEach(function (n) {
+        String(n.tags || '').split(/\s+/).filter(Boolean).forEach(function (tg) { map[tg] = (map[tg] || 0) + 1; });
+      });
+      return Object.keys(map).map(function (t) { return { tag: t, count: map[t] }; })
+        .sort(function (a, b) { return b.count - a.count || a.tag.localeCompare(b.tag, 'zh'); });
+    },
+
+    // 最近一次评分的映射：cardId -> { grade, ts, elapsed }
+    lastGrades: function () {
+      var map = {};
+      var rev = this.state.revlog.slice().sort(function (a, b) { return a.ts - b.ts || a.id - b.id; });
+      rev.forEach(function (r) { map[r.cardId] = { grade: r.grade, ts: r.ts, elapsed: r.elapsed }; });
+      return map;
+    },
+
+    // 薄弱 / 错题卡片：lapses>0 或最近一次评分为「重来」，按遗忘次数、最近评分时间倒序
+    weakCards: function (limit) {
+      var lg = this.lastGrades();
+      var out = [];
+      for (var i = 0; i < this.state.cards.length; i++) {
+        var c = this.state.cards[i];
+        if (c.suspended === 1) continue;
+        var last = lg[c.id];
+        if (c.lapses > 0 || (last && last.grade === S.G_AGAIN)) {
+          out.push({
+            card: c, lapses: c.lapses, lastGrade: last ? last.grade : -1,
+            lastTs: last ? last.ts : 0, lastElapsed: last ? last.elapsed : 0
+          });
+        }
+      }
+      out.sort(function (a, b) { return (b.lapses - a.lapses) || (b.lastTs - a.lastTs) || (a.card.id - b.card.id); });
+      if (limit > 0) out = out.slice(0, limit);
+      return out;
+    },
+
+    revlogOfCard: function (cardId, limit) {
+      var rows = [];
+      for (var i = 0; i < this.state.revlog.length; i++) {
+        if (this.state.revlog[i].cardId === cardId) rows.push(this.state.revlog[i]);
+      }
+      rows.sort(function (a, b) { return b.ts - a.ts || b.id - a.id; });
+      return limit > 0 ? rows.slice(0, limit) : rows;
+    },
+
+    // 复习记录分页查询
+    revlogPage: function (opts) {
+      opts = opts || {};
+      var t = S.today();
+      var range = Number(opts.range) || 0; // 0 = 全部
+      var fromDay = range > 0 ? t - range + 1 : -Infinity;
+      var g = opts.grade;
+      var hasGrade = g === 0 || g === 1 || g === 2 || g === 3 || g === '0' || g === '1' || g === '2' || g === '3';
+      g = hasGrade ? Number(g) : null;
+      var deckId = Number(opts.deckId) || 0;
+      var idset = null;
+      if (deckId > 0) { idset = {}; this.descendants(deckId).forEach(function (id) { idset[id] = true; }); }
+      var qTokens = String(opts.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      var cardById = {}, noteById = {};
+      this.state.cards.forEach(function (c) { cardById[c.id] = c; });
+      this.state.notes.forEach(function (n) { noteById[n.id] = n; });
+      var rows = [];
+      for (var i = 0; i < this.state.revlog.length; i++) {
+        var r = this.state.revlog[i];
+        if (r.day < fromDay || r.day > t) continue;
+        if (g !== null && r.grade !== g) continue;
+        var c = cardById[r.cardId];
+        if (!c) continue;
+        if (idset && !idset[c.deckId]) continue;
+        var n = noteById[c.noteId];
+        if (qTokens.length > 0) {
+          var hay = ((n ? (n.front + ' ' + n.back + ' ' + n.tags) : '')).toLowerCase();
+          var okAll = true;
+          for (var k = 0; k < qTokens.length; k++) { if (hay.indexOf(qTokens[k]) < 0) { okAll = false; break; } }
+          if (!okAll) continue;
+        }
+        rows.push({ r: r, card: c, note: n, deck: this.getDeck(c.deckId) });
+      }
+      rows.sort(function (a, b) { return b.r.ts - a.r.ts || b.r.id - a.r.id; });
+      var total = rows.length;
+      var pageSize = Math.max(5, Number(opts.pageSize) || 20);
+      var pages = Math.max(1, Math.ceil(total / pageSize));
+      var page = Math.max(1, Math.min(pages, Number(opts.page) || 1));
+      var start = (page - 1) * pageSize;
+      return { total: total, page: page, pages: pages, pageSize: pageSize, rows: rows.slice(start, start + pageSize), all: rows };
+    },
+
+    recentRev: function (limit) {
+      var cardById = {};
+      this.state.cards.forEach(function (c) { cardById[c.id] = c; });
+      var rows = [];
+      for (var i = 0; i < this.state.revlog.length; i++) {
+        var r = this.state.revlog[i];
+        var c = cardById[r.cardId];
+        if (!c) continue;
+        rows.push({ r: r, card: c, note: this.getNote(c.noteId), deck: this.getDeck(c.deckId) });
+      }
+      rows.sort(function (a, b) { return b.r.ts - a.r.ts || b.r.id - a.r.id; });
+      return limit > 0 ? rows.slice(0, limit) : rows;
+    },
+
     // ---------- 统计查询 ----------
     heatmap: function (days) {
       var t = S.today();
@@ -479,6 +805,30 @@
       });
       var out = [];
       for (var d = start; d <= t; d++) out.push({ day: d, count: map[d] || 0 });
+      return out;
+    },
+
+    dailyCounts: function (days) {
+      var t = S.today();
+      var start = t - days + 1;
+      var map = {};
+      this.state.revlog.forEach(function (r) {
+        if (r.day >= start && r.day <= t) map[r.day] = (map[r.day] || 0) + 1;
+      });
+      var out = [];
+      for (var d = start; d <= t; d++) out.push({ day: d, count: map[d] || 0 });
+      return out;
+    },
+
+    dailyElapsed: function (days) {
+      var t = S.today();
+      var start = t - days + 1;
+      var map = {};
+      this.state.revlog.forEach(function (r) {
+        if (r.day >= start && r.day <= t) map[r.day] = (map[r.day] || 0) + (r.elapsed || 0);
+      });
+      var out = [];
+      for (var d = start; d <= t; d++) out.push({ day: d, seconds: map[d] || 0 });
       return out;
     },
 
@@ -533,6 +883,86 @@
         }
       });
       return out;
+    },
+
+    // 指定牌组子树内的状态统计
+    stateCountsFor: function (deckId) {
+      var ids = this.descendants(deckId);
+      var idset = {};
+      ids.forEach(function (id) { idset[id] = true; });
+      var out = { newCount: 0, learnCount: 0, relearnCount: 0, young: 0, mature: 0, suspended: 0, total: 0 };
+      this.state.cards.forEach(function (c) {
+        if (!idset[c.deckId]) return;
+        out.total++;
+        if (c.suspended === 1) { out.suspended++; return; }
+        if (c.state === S.STATE_NEW) out.newCount++;
+        else if (c.state === S.STATE_LEARN) out.learnCount++;
+        else if (c.state === S.STATE_RELEARN) out.relearnCount++;
+        else if (c.state === S.STATE_REVIEW) {
+          if (c.interval < 21) out.young++; else out.mature++;
+        }
+      });
+      return out;
+    },
+
+    // 牌组子树内最近复习记录
+    deckRecentRev: function (deckId, limit) {
+      var ids = {};
+      this.descendants(deckId).forEach(function (id) { ids[id] = true; });
+      var cardById = {};
+      this.state.cards.forEach(function (c) { cardById[c.id] = c; });
+      var rows = [];
+      for (var i = 0; i < this.state.revlog.length; i++) {
+        var r = this.state.revlog[i];
+        var c = cardById[r.cardId];
+        if (!c || !ids[c.deckId]) continue;
+        rows.push({ r: r, card: c, note: this.getNote(c.noteId), deck: this.getDeck(c.deckId) });
+      }
+      rows.sort(function (a, b) { return b.r.ts - a.r.ts || b.r.id - a.r.id; });
+      return limit > 0 ? rows.slice(0, limit) : rows;
+    },
+
+    totalRevs: function () { return this.state.revlog.length; },
+
+    totalElapsedSec: function () {
+      var s = 0;
+      this.state.revlog.forEach(function (r) { s += r.elapsed || 0; });
+      return s;
+    },
+
+    avgElapsedSec: function () {
+      var n = this.state.revlog.length;
+      return n > 0 ? this.totalElapsedSec() / n : 0;
+    },
+
+    todayElapsedSec: function () {
+      var t = S.today(), s = 0;
+      this.state.revlog.forEach(function (r) { if (r.day === t) s += r.elapsed || 0; });
+      return s;
+    },
+
+    // 各顶层牌组卡片与到期分布，用于统计页
+    deckBreakdown: function () {
+      var self = this;
+      var map = {};
+      this.state.decks.forEach(function (d) {
+        map[d.id] = { total: 0, due: 0 };
+      });
+      this.decksVM.forEach(function (vm) {
+        if (map[vm.deck.id]) { map[vm.deck.id].total = vm.total; map[vm.deck.id].due = vm.due; }
+      });
+      var roots = this.state.decks.filter(function (d) { return d.parentId <= 0 || !self.getDeck(d.parentId); });
+      return roots.map(function (d) {
+        var ids = self.descendants(d.id);
+        return { deck: d, total: map[d.id].total, due: map[d.id].due, children: ids.length - 1 };
+      }).sort(function (a, b) { return b.total - a.total || a.deck.id - b.deck.id; });
+    },
+
+    // 追加示例数据
+    seedDemo: function () {
+      var res = DB.seedDemo(this.state);
+      this.persist();
+      return res;
     }
   };
 
