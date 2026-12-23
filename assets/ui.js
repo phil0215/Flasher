@@ -131,7 +131,7 @@
       '<div class="modal-body">' +
         '<input type="hidden" name="noteId" value="' + (editing ? noteId : 0) + '">' +
         '<div class="field"><label for="ntDeck">牌组</label><select id="ntDeck" name="deckId" class="select">' + deckOptions(dId) + '</select></div>' +
-        '<div class="field"><label for="ntFront">正面 <small>问题 / 单词 / 提示</small></label><textarea id="ntFront" name="front" class="textarea" rows="3" required placeholder="例如：abandon">' + esc(n ? n.front : '') + '</textarea></div>' +
+        '<div class="field"><label for="ntFront">正面 <small>问题 / 单词 / 提示</small></label><textarea id="ntFront" name="front" class="textarea" rows="3" required data-autofocus placeholder="例如：abandon">' + esc(n ? n.front : '') + '</textarea></div>' +
         '<div class="field"><label for="ntBack">背面 <small>答案 / 释义 / 说明，可换行</small></label><textarea id="ntBack" name="back" class="textarea" rows="4" placeholder="例如：v. 放弃；抛弃">' + esc(n ? n.back : '') + '</textarea></div>' +
         '<div class="field"><label for="ntTags">标签 <small>空格或逗号分隔，用于筛选</small></label><input id="ntTags" name="tags" class="input" value="' + esc(n ? n.tags : '') + '" placeholder="例如：单词 核心" autocomplete="off"></div>' +
         '<p class="form-note" id="noteAddNote">' + (editing ? '保存后会同步更新这张卡片的正面、背面与所属牌组。' : '每张笔记会生成一张新卡，首次学习时进入「新卡」队列。') + '</p>' +

@@ -178,7 +178,9 @@
     // 对比度感知：按钮文字、作为文字色使用时的主题墨色都保证可读
     de.style.setProperty('--on-primary', pickOnColor(info.base));
     de.style.setProperty('--on-primary-end', pickOnColor(info.end));
-    var ink = readableInk(info.base, dark ? '#15171C' : '#F5F6F8');
+    // 主题墨色要同时用于页面底色、白色卡片和 12%~13% 主题色浅底，按最不利的浅底计算
+    var inkBg = mixHex(info.base, dark ? '#16191F' : '#FFFFFF', 0.87);
+    var ink = readableInk(info.base, inkBg);
     de.style.setProperty('--primary-ink', ink);
     de.style.setProperty('--primary-ink-rgb', rgbOf(ink).join(','));
     var meta = document.querySelector('meta[name="theme-color"]');
@@ -198,15 +200,16 @@
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
   }
   function pickOnColor(bg) {
-    return contrastRatio(bg, '#FFFFFF') >= contrastRatio(bg, '#18202B') ? '#FFFFFF' : '#18202B';
+    // 用纯白与近黑两档备选，保证亮色主题（如青绿 / 橙红 / 玫红）按钮文字也能达到 4.5:1
+    return contrastRatio(bg, '#FFFFFF') >= contrastRatio(bg, '#000000') ? '#FFFFFF' : '#000000';
   }
   function readableInk(base, bgHex) {
-    if (contrastRatio(base, bgHex) >= 4.5) return base;
+    if (contrastRatio(base, bgHex) >= 4.6) return base;
     var target = luminance(bgHex) > 0.4 ? '#000000' : '#FFFFFF';
     var best = base;
     for (var i = 1; i <= 20; i++) {
       best = mixHex(base, target, i * 0.05);
-      if (contrastRatio(best, bgHex) >= 4.5) return best;
+      if (contrastRatio(best, bgHex) >= 4.6) return best;
     }
     return best;
   }
@@ -318,23 +321,65 @@
 
   // ---------- 弹窗 / 抽屉 ----------
   var confirmCb = null;
+  var lastModalFocus = null;
+  var lastDrawerFocus = null;
+  var FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function restoreFocus(el) {
+    if (!el || !document.contains(el) || !el.focus) return;
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+  }
+  function focusDialogFirst(container, opts) {
+    var f = null;
+    if (opts && opts.focusSelector) f = container.querySelector(opts.focusSelector);
+    if (!f && !(opts && opts.noFocus)) f = container.querySelector('[data-autofocus]');
+    if (!f && !(opts && opts.noFocus)) f = container.querySelector('input:not([type="hidden"]), textarea, select');
+    if (!f) f = container.querySelector(FOCUSABLE_SEL);
+    if (f && f.focus) { try { f.focus(); } catch (e) {} }
+  }
+  function trapFocusKey(ev) {
+    if (ev.key !== 'Tab') return;
+    var container = null;
+    var mr = document.getElementById('modalRoot');
+    if (mr && mr.querySelector('.modal')) container = mr.querySelector('.modal');
+    else {
+      var dr = document.getElementById('drawerRoot');
+      if (dr && dr.querySelector('.drawer')) container = dr.querySelector('.drawer');
+    }
+    if (!container) return;
+    var items = Array.prototype.slice.call(container.querySelectorAll(FOCUSABLE_SEL));
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1], active = document.activeElement;
+    if (!container.contains(active)) { if (ev.preventDefault) ev.preventDefault(); first.focus(); return; }
+    if (ev.shiftKey && active === first) { if (ev.preventDefault) ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && active === last) { if (ev.preventDefault) ev.preventDefault(); first.focus(); }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', trapFocusKey);
 
   function openModal(html, opts) {
     opts = opts || {};
     var mr = document.getElementById('modalRoot');
     if (!mr) return;
+    if (!mr.innerHTML) lastModalFocus = document.activeElement;
     mr.innerHTML = '<div class="modal-mask" data-modal-mask><div class="modal' + (opts.wide ? ' modal-wide' : '') + (opts.small ? ' modal-sm' : '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
-    document.documentElement.classList.add('has-modal');
-    if (!opts.noFocus) {
-      var f = mr.querySelector('input:not([type="hidden"]), textarea, select');
-      if (f && f.focus) { try { f.focus(); } catch (e) {} }
+    var modal = mr.querySelector('.modal');
+    if (modal) {
+      var heading = modal.querySelector('.modal-head h2, h2');
+      if (heading) {
+        if (!heading.id) heading.id = 'modalTitle';
+        modal.setAttribute('aria-labelledby', heading.id);
+      } else if (opts.label) modal.setAttribute('aria-label', opts.label);
     }
+    document.documentElement.classList.add('has-modal');
+    if (modal && !opts.noFocus) focusDialogFirst(modal, { focusSelector: opts.focusSelector });
   }
   function closeModal() {
     var mr = document.getElementById('modalRoot');
     if (mr) mr.innerHTML = '';
     document.documentElement.classList.remove('has-modal');
     confirmCb = null;
+    var prev = lastModalFocus; lastModalFocus = null;
+    restoreFocus(prev);
   }
   function openConfirm(opts) {
     confirmCb = opts.onOk || null;
@@ -343,7 +388,7 @@
       '<div class="modal-body"><p class="confirm-msg">' + (opts.html || esc(opts.message || '')) + '</p></div>' +
       '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>' + esc(opts.cancelText || '取消') + '</button>' +
       '<button class="btn ' + (opts.danger ? 'btn-danger' : 'btn-primary') + '" type="button" data-modal-ok>' + esc(opts.okText || '确定') + '</button></div>',
-      { small: true, noFocus: true }
+      { small: true, focusSelector: opts.danger ? '.modal-foot .btn-ghost[data-modal-close]' : '[data-modal-ok]' }
     );
   }
   function runConfirm() {
@@ -355,13 +400,29 @@
   function openDrawer(html) {
     var dr = document.getElementById('drawerRoot');
     if (!dr) return;
+    var wasOpen = !!dr.querySelector('.drawer');
+    if (!wasOpen) lastDrawerFocus = document.activeElement;
     dr.innerHTML = '<div class="drawer-mask" data-drawer-mask></div><aside class="drawer" role="dialog" aria-modal="true">' + html + '</aside>';
+    var drawer = dr.querySelector('.drawer');
+    if (drawer) {
+      var title = drawer.querySelector('.drawer-title, .drawer-head h2');
+      if (title) {
+        if (!title.id) title.id = 'drawerTitle';
+        drawer.setAttribute('aria-labelledby', title.id);
+      } else drawer.setAttribute('aria-label', '卡片详情');
+      if (!wasOpen) {
+        var f = drawer.querySelector('[data-drawer-close]') || drawer.querySelector(FOCUSABLE_SEL);
+        if (f && f.focus) { try { f.focus(); } catch (e) {} }
+      }
+    }
     document.documentElement.classList.add('has-drawer');
   }
   function closeDrawer() {
     var dr = document.getElementById('drawerRoot');
     if (dr) dr.innerHTML = '';
     document.documentElement.classList.remove('has-drawer');
+    var prev = lastDrawerFocus; lastDrawerFocus = null;
+    restoreFocus(prev);
   }
 
   root.FCore = {

@@ -38,6 +38,7 @@
   var currentDef = null;
   var paletteOpen = false;
   var paletteIndex = 0;
+  var paletteLastFocus = null;
 
   function $(sel) { return document.querySelector(sel); }
   function pageInfo(id) { return PAGES[id] || EXTRA[id] || { label: id, icon: 'info', tab: '' }; }
@@ -266,6 +267,7 @@
   function openPalette() {
     var host = document.getElementById('paletteRoot');
     if (!host) return;
+    if (!paletteOpen) paletteLastFocus = document.activeElement;
     host.innerHTML = '<div class="pal-mask" data-pal-mask><div class="palette" role="dialog" aria-modal="true" aria-label="搜索与跳转">' +
       '<div class="pal-head">' + C.icon('search', 18) + '<input id="paletteInput" class="pal-input" placeholder="搜索页面、卡片或操作…" autocomplete="off" spellcheck="false">' +
       '<button class="pal-close" type="button" data-pal-close aria-label="关闭">Esc</button></div>' +
@@ -283,6 +285,19 @@
     var host = document.getElementById('paletteRoot');
     if (host) host.innerHTML = '';
     paletteOpen = false;
+    var prev = paletteLastFocus; paletteLastFocus = null;
+    if (prev && document.contains(prev) && prev.focus) { try { prev.focus({ preventScroll: true }); } catch (e) { try { prev.focus(); } catch (e2) {} } }
+  }
+
+  function trapPaletteTab(ev) {
+    var box = document.querySelector('#paletteRoot .palette');
+    if (!box) return;
+    var items = C.$$('a[href], button:not([disabled]), input:not([disabled])', box);
+    if (items.length === 0) return;
+    var first = items[0], last = items[items.length - 1], active = document.activeElement;
+    if (!box.contains(active)) { if (ev.preventDefault) ev.preventDefault(); first.focus(); return; }
+    if (ev.shiftKey && active === first) { if (ev.preventDefault) ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && active === last) { if (ev.preventDefault) ev.preventDefault(); first.focus(); }
   }
 
   function movePalette(delta) {
@@ -388,8 +403,11 @@
       if (currentDef && currentDef.onKeydown) { currentDef.onKeydown(ev); }
       return;
     }
+    if (paletteOpen) {
+      if (ev.key === 'Tab') { trapPaletteTab(ev); return; }
+      if (handlePaletteKey(ev)) return;
+    }
     if (typing) return;
-    if (paletteOpen) { handlePaletteKey(ev); return; }
     // 弹窗 / 抽屉打开时不把按键交给页面（避免在题号弹窗里按数字误评分）
     var mrOpen = document.getElementById('modalRoot');
     if (mrOpen && mrOpen.innerHTML) return;

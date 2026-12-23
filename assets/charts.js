@@ -48,6 +48,7 @@
     var cells = '';
     for (var p = 0; p < pad; p++) cells += '<i class="hm-cell hm-pad" aria-hidden="true"></i>';
     var lastMonth = -1;
+    var lastLabelCol = -10;
     var total = 0, active = 0, max = 0;
     for (var i = 0; i < days.length; i++) {
       var d = days[i];
@@ -58,7 +59,11 @@
       if (row === 0) {
         var m = dt.getMonth();
         if (m !== lastMonth) {
-          if (col > 0 || lastMonth === -1) monthLabels[col] = (m + 1) + '月';
+          // 两个月起始列太近时跳过后一个标签，避免窄屏上“6月7月”叠在一起
+          if ((col > 0 || lastMonth === -1) && col - lastLabelCol >= 4) {
+            monthLabels[col] = (m + 1) + '月';
+            lastLabelCol = col;
+          }
           lastMonth = m;
         }
       }
@@ -66,7 +71,7 @@
       if (d.count > 0) active++;
       if (d.count > max) max = d.count;
       var tip = C.fmtMonthDay(d.day) + ' · ' + d.count + ' 张';
-      cells += '<i class="hm-cell lv' + level(d.count) + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '"></i>';
+      cells += '<i class="hm-cell lv' + level(d.count) + '" title="' + esc(tip) + '"></i>';
     }
     var gridCols = '';
     var monthCells = '';
@@ -91,11 +96,14 @@
     labels = labels || [];
     var H = opts.height || 168;
     var W = 640;
-    var padL = 10, padR = 10, padT = opts.showValues ? 20 : 10, padB = labels.length ? 24 : 8;
+    var padL = opts.yAxis ? 30 : 10, padR = 10, padT = opts.showValues ? 20 : 10, padB = labels.length ? 24 : 8;
     if (!values.length) return '<div class="chart-empty">' + esc(opts.emptyText || '暂无数据') + '</div>';
-    var max = opts.max != null ? opts.max : Math.max.apply(null, values);
-    var allZero = max <= 0;
-    if (allZero) max = opts.max != null ? opts.max : 1;
+    var rawMax = Math.max.apply(null, values);
+    var allZero = rawMax <= 0;
+    // 带 Y 轴时把上限取成偶数，半格刻度就是整数（如最大值 13 → 14 / 7 / 0）
+    var niceMax = rawMax > 0 ? Math.ceil(rawMax / 2) * 2 : 1;
+    var max = opts.max != null ? opts.max : (opts.yAxis && !allZero ? niceMax : rawMax);
+    if (allZero && max <= 0) max = opts.max != null ? opts.max : 1;
     var n = values.length;
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
@@ -127,6 +135,11 @@
       for (var g = 0; g <= 2; g++) {
         var gy = padT + (plotH * g) / 2;
         grid += '<line class="c-grid" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '"/>';
+        if (opts.yAxis) {
+          var axisTop = allZero ? 0 : Math.round(max);
+          var axisVal = g === 0 ? axisTop : (g === 2 ? 0 : Math.round(axisTop / 2));
+          grid += '<text class="c-axis" x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end">' + axisVal + '</text>';
+        }
       }
     }
     var svg = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(opts.ariaLabel || '柱状图') + '">' +

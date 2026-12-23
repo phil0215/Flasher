@@ -14,8 +14,8 @@
     var goal = Math.max(1, st.dailyGoal || 50);
     var tiles = [
       { label: '复习总次数', value: Store.totalRevs(), sub: '次评分', icon: 'history' },
-      { label: '累计学习时长', value: C.fmtDuration(Store.totalElapsedSec()), sub: '按每题用时汇总', icon: 'clock' },
-      { label: '平均每题用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()) : '—', sub: '秒 / 张', icon: 'zap' },
+      { label: '累计学习时长', value: C.fmtDuration(Store.totalElapsedSec()).replace(/\s+/g, ''), sub: '按每题用时汇总', icon: 'clock' },
+      { label: '平均每题用时', value: Store.totalRevs() > 0 ? C.fmtDuration(Store.avgElapsedSec()).replace(/\s+/g, '') : '—', sub: '秒 / 张', icon: 'zap' },
       { label: '保持率', value: Store.retention < 0 ? '—' : C.fmtPercent(Math.round(Store.retention * 100), 100), sub: '近 30 天复习阶段', icon: 'target' },
       { label: '连续打卡', value: Store.streak + ' 天', sub: '今日已学 ' + Store.todayRevDone + ' / ' + goal, icon: 'check' },
       { label: '卡片总数', value: Store.totalCards, sub: '不含已暂停', icon: 'cards' }
@@ -30,7 +30,7 @@
     var vals = days.map(function (d) { return d.count; });
     var labels = days.map(function (d) { return dayLabel(d.day); });
     return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 近 30 天复习量</h2><span class="card-hint">单位：张</span></div>' +
-      FCharts.bars(vals, labels, { height: 168, highlight: days.length - 1, unit: ' 张', ariaLabel: '近 30 天每日复习张数', emptyText: '近 30 天还没有复习记录' }) +
+      FCharts.bars(vals, labels, { height: 168, highlight: days.length - 1, unit: ' 张', yAxis: true, ariaLabel: '近 30 天每日复习张数', emptyText: '近 30 天还没有复习记录' }) +
       '</section>';
   }
 

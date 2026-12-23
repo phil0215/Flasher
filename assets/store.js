@@ -30,6 +30,12 @@
     return r.intervalAfter > 0;
   }
 
+  // 搜索词：空格分词；支持用户直接输入 #标签（标签本身不带 # 存储）
+  function searchTokens(q) {
+    return String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
+      .map(function (t) { return t.replace(/^#+/, ''); }).filter(Boolean);
+  }
+
   var Store = {
     state: null,
     decksVM: [],
@@ -483,10 +489,9 @@
         return shuffle(cards.filter(function (c) { return c.state === S.STATE_REVIEW; })).map(function (c) { return c.id; });
       }
       if (mode === 'wrong') {
-        var lastGrade = {};
-        state.revlog.forEach(function (r) { lastGrade[r.cardId] = r.grade; });
+        var lgMap = this.lastGrades();
         var wrong = cards.filter(function (c) {
-          return c.lapses > 0 || (lastGrade[c.id] !== undefined && lastGrade[c.id] === S.G_AGAIN);
+          return c.lapses > 0 || (lgMap[c.id] && lgMap[c.id].grade === S.G_AGAIN);
         });
         var wq = shuffle(wrong).map(function (c) { return c.id; });
         return o.limit > 0 ? wq.slice(0, o.limit) : wq;
@@ -534,8 +539,30 @@
         return nOut;
       }
       if (mode === 'review') {
-        var rev = cards.filter(function (c) { return c.state === S.STATE_REVIEW && (o.includeFuture || c.dueDay <= t); });
-        var rq = shuffle(rev).map(function (c) { return c.id; });
+        // 只复习到期：仍按各牌组自己的每日复习上限取卡，并扣除今日已完成的复习次数
+        var cardDeckR = {};
+        state.cards.forEach(function (c) { cardDeckR[c.id] = c.deckId; });
+        var reviewTodayR = {};
+        state.revlog.forEach(function (r) {
+          if (r.day !== t || !isReviewLog(r)) return;
+          var rd = cardDeckR[r.cardId];
+          if (rd !== undefined && idset[rd]) reviewTodayR[rd] = (reviewTodayR[rd] || 0) + 1;
+        });
+        var revByDeckR = {};
+        cards.forEach(function (c) {
+          if (c.state === S.STATE_REVIEW && (o.includeFuture || c.dueDay <= t)) {
+            (revByDeckR[c.deckId] = revByDeckR[c.deckId] || []).push(c);
+          }
+        });
+        var revSelR = [];
+        ids.forEach(function (id) {
+          var d = Store.getDeck(id);
+          if (!d) return;
+          var rp = (revByDeckR[id] || []).slice().sort(function (a, b) { return (a.dueDay - b.dueDay) || (a.id - b.id); });
+          var rq2 = Math.max(0, d.revPerDay - (reviewTodayR[id] || 0));
+          for (var j = 0; j < rp.length && j < rq2; j++) revSelR.push(rp[j]);
+        });
+        var rq = shuffle(revSelR).map(function (c) { return c.id; });
         return o.limit > 0 ? rq.slice(0, o.limit) : rq;
       }
 
@@ -570,6 +597,30 @@
       var out = queue.map(function (c) { return c.id; });
       if (o.limit > 0) out = out.slice(0, o.limit);
       return out;
+    },
+
+    // 当前范围内还没到时间的学习中 / 重学中卡片（用于学习小结提醒）
+    learningPending: function (deckId, tag) {
+      var state = this.state;
+      var ids = deckId > 0 ? this.descendants(deckId) : state.decks.map(function (d) { return d.id; });
+      var idset = {};
+      ids.forEach(function (id) { idset[id] = true; });
+      var noteById = {};
+      state.notes.forEach(function (n) { noteById[n.id] = n; });
+      var now = Date.now();
+      var out = [];
+      state.cards.forEach(function (c) {
+        if (c.suspended === 1 || !idset[c.deckId]) return;
+        if (c.state !== S.STATE_LEARN && c.state !== S.STATE_RELEARN) return;
+        if (c.dueTs <= now) return;
+        if (tag) {
+          var n = noteById[c.noteId];
+          if (!(n && (' ' + n.tags + ' ').indexOf(' ' + tag + ' ') >= 0)) return;
+        }
+        out.push(c);
+      });
+      out.sort(function (a, b) { return (a.dueTs || 0) - (b.dueTs || 0) || a.id - b.id; });
+      return { count: out.length, nextDueTs: out.length ? out[0].dueTs : 0 };
     },
 
     // 评分：返回快照与 revlog id 供撤销；cram=true 时不改调度、不写 revlog（用于专项练习 / 随机抽查）
@@ -631,12 +682,9 @@
       if (ids) { idset = {}; ids.forEach(function (id) { idset[id] = true; }); }
       var noteById = {};
       state.notes.forEach(function (n) { noteById[n.id] = n; });
-      var qTokens = String(opts.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-      var lastGrade = null;
-      if (opts.needLastGrade) {
-        lastGrade = {};
-        state.revlog.forEach(function (r) { lastGrade[r.cardId] = r.grade; });
-      }
+      var qTokens = searchTokens(opts.q);
+      var lastGrades = null;
+      if (opts.needLastGrade) lastGrades = this.lastGrades();
       var t = S.today();
       var now = Date.now();
       var list = [];
@@ -656,8 +704,8 @@
           if (!dueNow) continue;
         } else if (st === 'wrong') {
           if (c.suspended === 1) continue;
-          var lg = lastGrade ? lastGrade[c.id] : undefined;
-          if (!(c.lapses > 0 || lg === S.G_AGAIN)) continue;
+          var lgRec = lastGrades ? lastGrades[c.id] : null;
+          if (!(c.lapses > 0 || (lgRec && lgRec.grade === S.G_AGAIN))) continue;
         } else if (st !== 'all' && stKey !== st) continue;
         if (opts.tag && !(n && (' ' + n.tags + ' ').indexOf(' ' + opts.tag + ' ') >= 0)) continue;
         if (qTokens.length > 0) {
@@ -751,7 +799,7 @@
       var deckId = Number(opts.deckId) || 0;
       var idset = null;
       if (deckId > 0) { idset = {}; this.descendants(deckId).forEach(function (id) { idset[id] = true; }); }
-      var qTokens = String(opts.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      var qTokens = searchTokens(opts.q);
       var cardById = {}, noteById = {};
       this.state.cards.forEach(function (c) { cardById[c.id] = c; });
       this.state.notes.forEach(function (n) { noteById[n.id] = n; });

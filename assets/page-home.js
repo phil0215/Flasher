@@ -131,10 +131,11 @@
     var todayD = now.getDate();
     var cells = arr.map(function (c, i) {
       var d = i + 1;
-      return '<i class="month-dot' + (c > 0 ? ' on' : '') + (d === todayD ? ' today' : '') + '" title="' + (now.getMonth() + 1) + '月' + d + '日：' + c + ' 次">' + d + '</i>';
+      var tip = (now.getMonth() + 1) + '月' + d + '日：' + c + ' 次';
+      return '<i class="month-dot' + (c > 0 ? ' on' : '') + (d === todayD ? ' today' : '') + '" role="img" aria-label="' + tip + '" title="' + tip + '">' + d + '</i>';
     }).join('');
     return '<section class="card"><div class="card-head"><h2>' + icon('target', 18) + ' 本月打卡</h2><span class="count-badge">' + Store.monthCheckDays + ' / ' + arr.length + ' 天</span></div>' +
-      '<div class="month-dots" aria-label="本月每日复习次数">' + cells + '</div></section>';
+      '<div class="month-dots" role="group" aria-label="本月每日复习次数">' + cells + '</div></section>';
   }
 
   function renderTip() {

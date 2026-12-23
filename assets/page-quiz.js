@@ -101,11 +101,11 @@
       '<div class="quiz-setup">' +
         '<section class="card">' +
           '<div class="form-grid">' +
-            '<div class="field"><label>牌组</label><select class="select" data-quiz="deckId">' + FUI.deckOptions(q.deckId, { all: true, allLabel: '全部牌组' }) + '</select></div>' +
-            '<div class="field"><label>抽题数量</label><select class="select" data-quiz="count">' + counts.sort(function (a, b) { return a - b; }).map(function (v) {
+            '<div class="field"><label for="qzDeck">牌组</label><select class="select" id="qzDeck" data-quiz="deckId">' + FUI.deckOptions(q.deckId, { all: true, allLabel: '全部牌组' }) + '</select></div>' +
+            '<div class="field"><label for="qzCount">抽题数量</label><select class="select" id="qzCount" data-quiz="count">' + counts.sort(function (a, b) { return a - b; }).map(function (v) {
               return '<option value="' + v + '"' + (v === q.count ? ' selected' : '') + '>' + (v === 0 ? '全部卡片' : v + ' 张') + '</option>';
             }).join('') + '</select></div>' +
-            '<div class="field"><label>标签筛选</label><select class="select" data-quiz="tag"><option value="">全部标签</option>' +
+            '<div class="field"><label for="qzTag">标签筛选</label><select class="select" id="qzTag" data-quiz="tag"><option value="">全部标签</option>' +
               tags.map(function (t) { return '<option value="' + esc(t.tag) + '"' + (q.tag === t.tag ? ' selected' : '') + '>#' + esc(t.tag) + '（' + t.count + '）</option>'; }).join('') +
             '</select></div>' +
           '</div>' +

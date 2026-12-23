@@ -41,13 +41,13 @@
       return '<tr>' +
         '<td class="his-time">' + esc(C.fmtDateTime(r.ts)) + '</td>' +
         '<td class="his-card"><button class="link-card" type="button" data-action="open-card" data-card="' + row.card.id + '">' + esc(n ? n.front : '（笔记已丢失）') + '</button></td>' +
-        '<td>' + esc(row.deck ? row.deck.name : '—') + '</td>' +
-        '<td>' + FUI.gradePill(r.grade) + '</td>' +
-        '<td>' + esc(next) + '</td>' +
+        '<td class="his-deck">' + esc(row.deck ? row.deck.name : '—') + '</td>' +
+        '<td class="his-grade">' + FUI.gradePill(r.grade) + '</td>' +
+        '<td class="his-next">' + esc(next) + '</td>' +
         '<td class="his-elapsed">' + esc(C.fmtDuration(r.elapsed)) + '</td>' +
       '</tr>';
     }).join('');
-    return summary + '<div class="history-table-wrap"><table class="history-table"><thead><tr><th>时间</th><th>卡片</th><th>牌组</th><th>评分</th><th>评分后间隔</th><th>用时</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + paginationHtml(res);
+    return summary + '<div class="history-table-wrap"><table class="history-table"><thead><tr><th class="his-time">时间</th><th class="his-card">卡片</th><th class="his-deck">牌组</th><th class="his-grade">评分</th><th class="his-next">评分后间隔</th><th class="his-elapsed">用时</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + paginationHtml(res);
   }
 
   function refreshResults() {

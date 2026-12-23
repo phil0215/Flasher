@@ -7,7 +7,7 @@
   var MODES = {
     due: { label: '今日到期', desc: '到期的学习中卡片 + 新卡 + 到期复习卡', icon: 'zap' },
     new: { label: '只学新卡', desc: '按牌组每日新卡上限抽取没学过的新卡', icon: 'sparkle' },
-    review: { label: '只复习到期', desc: '只抽今天到期的复习卡，不引入新卡', icon: 'refresh' },
+    review: { label: '只复习到期', desc: '只抽今天到期的复习卡（按牌组每日上限），不引入新卡', icon: 'refresh' },
     wrong: { label: '错题重练', desc: '遗忘过或最近评为「重来」的卡片', icon: 'wrong' },
     random: { label: '随机练习（不改调度）', desc: '随机抽卡自测，不写复习进度', icon: 'shuffle' },
     cram: { label: '专项练习（不改调度）', desc: '只抽复习卡随机练习，不影响间隔', icon: 'target' }
@@ -185,20 +185,19 @@
       elapsedSum += r.elapsed || 0;
       if (r.grade >= S.G_GOOD) correct++; else wrongIds.push(r.cardId);
     });
+    var pend = (!isNoSched() && Store.learningPending) ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
     return {
       total: total, counts: counts, correct: correct,
       accuracy: total > 0 ? correct / total : 0,
       elapsedSum: elapsedSum, wrongIds: wrongIds,
       wallMs: st.startTs ? (Date.now() - st.startTs) : 0,
-      reason: st.reason
+      reason: st.reason,
+      pendingCount: pend.count || 0, pendingNextDueTs: pend.nextDueTs || 0
     };
   }
 
   function finish(reason) {
     clearTimer();
-    if (st.phase !== 'running' && st.phase !== 'summary') {
-      st.idx = st.idx; // 占位，保持状态一致
-    }
     st.phase = 'summary';
     st.reason = reason || 'done';
     st.summary = computeSummary();
@@ -287,16 +286,16 @@
         '<section class="card"><div class="card-head"><h2><span class="step-chip">2</span> 学习模式</h2></div><div class="mode-grid">' + modeBtns + '</div></section>' +
         '<section class="card"><div class="card-head"><h2><span class="step-chip">3</span> 本次选项</h2></div>' +
           '<div class="form-grid">' +
-            '<div class="field"><label>本次上限</label><select class="select" data-study="limit">' + limitOptions(cfg.limit) + '</select></div>' +
-            '<div class="field"><label>新卡顺序</label><select class="select" data-study="order"' + (disabledOrder ? ' disabled' : '') + '>' +
+            '<div class="field"><label for="stLimit">本次上限</label><select class="select" id="stLimit" data-study="limit">' + limitOptions(cfg.limit) + '</select></div>' +
+            '<div class="field"><label for="stOrder">新卡顺序</label><select class="select" id="stOrder" data-study="order"' + (disabledOrder ? ' disabled' : '') + '>' +
               '<option value=""' + (!cfg.order ? ' selected' : '') + '>默认（' + defaultOrder + '）</option>' +
               '<option value="created"' + (cfg.order === 'created' ? ' selected' : '') + '>按创建顺序</option>' +
               '<option value="random"' + (cfg.order === 'random' ? ' selected' : '') + '>随机</option></select></div>' +
-            '<div class="field"><label>标签筛选</label><select class="select" data-study="tag"><option value="">全部标签</option>' +
+            '<div class="field"><label for="stTag">标签筛选</label><select class="select" id="stTag" data-study="tag"><option value="">全部标签</option>' +
               tags.map(function (t) { return '<option value="' + esc(t.tag) + '"' + (cfg.tag === t.tag ? ' selected' : '') + '>#' + esc(t.tag) + '（' + t.count + '）</option>'; }).join('') +
               (cfg.tag && tags.every(function (t) { return t.tag !== cfg.tag; }) ? '<option value="' + esc(cfg.tag) + '" selected>#' + esc(cfg.tag) + '</option>' : '') +
             '</select></div>' +
-            '<div class="field"><label>限时</label><select class="select" data-study="timeLimit">' + timeOpts.sort(function (a, b) { return a - b; }).map(function (v) {
+            '<div class="field"><label for="stTime">限时</label><select class="select" id="stTime" data-study="timeLimit">' + timeOpts.sort(function (a, b) { return a - b; }).map(function (v) {
               return '<option value="' + v + '"' + (v === cfg.timeLimit ? ' selected' : '') + '>' + (v === 0 ? '不限时' : v + ' 分钟') + '</option>';
             }).join('') + '</select></div>' +
           '</div>' +
@@ -355,7 +354,7 @@
       '<article class="study-card card">' +
         '<div class="study-card-meta">' + FUI.statePill(vm) +
           (vm.tags ? '<span class="tag-row">' + FUI.tagChips(vm.tags) + '</span>' : '') +
-          '<button class="icon-btn study-mark' + (vm.marked ? ' on' : '') + '" type="button" data-action="study-mark" title="' + (vm.marked ? '取消星标' : '星标这张卡片') + '" aria-label="星标这张卡片">' + icon(vm.marked ? 'star' : 'starLine', 17) + '</button>' +
+          '<button class="icon-btn study-mark' + (vm.marked ? ' on' : '') + '" type="button" data-action="study-mark" title="' + (vm.marked ? '取消星标' : '星标这张卡片') + '" aria-label="' + (vm.marked ? '取消星标' : '星标这张卡片') + '" aria-pressed="' + (vm.marked ? 'true' : 'false') + '">' + icon(vm.marked ? 'star' : 'starLine', 17) + '</button>' +
         '</div>' +
         '<div class="study-face front"><span class="face-tag">正面</span><div class="study-text">' + C.nl2br(vm.front) + '</div></div>' +
         (st.revealed
@@ -373,13 +372,23 @@
     var pct = sm.total > 0 ? Math.round(sm.accuracy * 100) : 0;
     var modeLabel = st.noSchedule ? '加强练习' : (MODES[st.mode] ? MODES[st.mode].label : '学习');
     var reasonText = sm.reason === 'timeout' ? '已到限定时间，自动结算' : (sm.reason === 'exit' ? '已提前结束，已评分的卡片会保留' : '本次队列已学完');
+    var pendingHtml = '';
+    if (!st.noSchedule && sm.pendingCount > 0) {
+      var waitMs = sm.pendingNextDueTs - Date.now();
+      var waitTxt = waitMs <= 0 ? '现在' : (Math.max(1, Math.ceil(waitMs / 60000)) + ' 分钟后');
+      pendingHtml = '<p class="summary-pending">' + icon('clock', 15) + ' 还有 ' + sm.pendingCount + ' 张学习中的卡片没到时间，最早 ' + esc(waitTxt) + '再来学。</p>';
+    }
     var names = ['重来', '困难', '良好', '轻松'];
     var ring = root.FCharts ? root.FCharts.ring({ size: 140, stroke: 12, percent: sm.accuracy, big: pct + '%', sub: '良好 + 轻松占比', ariaLabel: '正确率 ' + pct + '%' }) : '<b>' + pct + '%</b>';
     var rows = st.results.map(function (r, i) {
       var c = Store.getCard(r.cardId);
       var n = c ? Store.getNote(c.noteId) : null;
       var front = n ? n.front : '（卡片已删除）';
-      var next = r.noSched ? '未改调度' : (r.intervalAfter > 0 ? '下次间隔 ' + S.fmtInterval(r.intervalAfter) : '—');
+      var next;
+      if (r.noSched) next = '未改调度';
+      else if (c && (c.state === S.STATE_LEARN || c.state === S.STATE_RELEARN) && c.dueTs > Date.now()) {
+        next = Math.max(1, Math.ceil((c.dueTs - Date.now()) / 60000)) + ' 分钟后';
+      } else next = r.intervalAfter > 0 ? '下次间隔 ' + S.fmtInterval(r.intervalAfter) : '—';
       return '<li class="result-row">' +
         '<span class="result-idx">' + (i + 1) + '</span>' +
         '<span class="result-front">' + esc(front) + '</span>' +
@@ -394,6 +403,7 @@
           '<span class="eyebrow">' + esc(modeLabel) + ' · 学习小结</span>' +
           '<h1>' + (sm.total === 0 ? '本次没有评分记录' : (sm.accuracy >= 0.8 ? '表现不错！' : (sm.accuracy >= 0.6 ? '继续巩固' : '需要多练几遍'))) + '</h1>' +
           '<p class="page-desc">' + esc(reasonText) + ' · 共 ' + sm.total + ' 张 · 用时 ' + esc(C.fmtDuration(Math.round((sm.wallMs || 0) / 1000))) + '（答题 ' + esc(C.fmtDuration(sm.elapsedSum)) + '）</p>' +
+          pendingHtml +
           '<ul class="grade-summary">' + [0, 1, 2, 3].map(function (g) {
             return '<li><span class="pill g-' + g + '">' + names[g] + '</span><b>' + sm.counts[g] + '</b></li>';
           }).join('') + '</ul>' +
@@ -490,7 +500,18 @@
       if (action === 'study-restart') {
         st.noSchedule = false;
         var q2 = buildQueueFor(st);
-        if (q2.length === 0) { C.toast('当前条件下没有可学的卡片', 'err'); st.phase = 'setup'; root.FApp.rerender(true); return true; }
+        if (q2.length === 0) {
+          var pend2 = Store.learningPending ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
+          if (pend2.count > 0) {
+            var waitMin = Math.max(1, Math.ceil((pend2.nextDueTs - Date.now()) / 60000));
+            C.toast('还有 ' + pend2.count + ' 张学习中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
+            return true;
+          }
+          C.toast('当前条件下没有可学的卡片', 'err');
+          st.phase = 'setup';
+          root.FApp.rerender(true);
+          return true;
+        }
         startSession(q2, false);
         return true;
       }
