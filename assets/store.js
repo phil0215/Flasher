@@ -854,18 +854,19 @@
       return out;
     },
 
+    // 与鸿蒙端统计页同口径：5 档（1 天 / 2–3 天 / 4–7 天 / 8–21 天 / ≥22 天）。
+    // 评分后 intervalAfter 最小为 1（新卡 / 学习中记录为 0 会被跳过），旧的「<1 天」桶永远是 0，已移除。
     intervalBuckets: function () {
-      var out = [0, 0, 0, 0, 0, 0];
+      var out = [0, 0, 0, 0, 0];
       this.state.revlog.forEach(function (r) {
         var v = r.intervalAfter;
         if (!(v > 0)) return;
         var b;
-        if (v < 1) b = 0;
-        else if (v < 2) b = 1;
-        else if (v < 4) b = 2;
-        else if (v < 8) b = 3;
-        else if (v < 22) b = 4;
-        else b = 5;
+        if (v < 2) b = 0;
+        else if (v < 4) b = 1;
+        else if (v < 8) b = 2;
+        else if (v < 22) b = 3;
+        else b = 4;
         out[b]++;
       });
       return out;

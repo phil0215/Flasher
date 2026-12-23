@@ -78,8 +78,8 @@
 
   function renderIntervals() {
     var b = Store.intervalBuckets();
-    var labels = ['<1 天', '1–2 天', '2–4 天', '4–8 天', '8–22 天', '≥22 天'];
-    var colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
+    var labels = ['1 天', '2–3 天', '4–7 天', '8–21 天', '≥22 天'];
+    var colors = ['var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
     var items = b.map(function (v, i) { return { label: labels[i], value: v, color: colors[i] }; });
     return '<section class="card"><div class="card-head"><h2>' + icon('stats', 18) + ' 评分后的间隔分布</h2><span class="card-hint">全部复习记录</span></div>' +
       (Store.totalRevs() === 0 ? '<div class="chart-empty">还没有复习记录</div>' : FCharts.hbars(items, { showShare: true })) + '</section>';
