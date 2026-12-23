@@ -372,6 +372,7 @@
     }).join('') + '</div>';
 
     return '<div class="page page-study page-study-run">' +
+      '<h1 class="sr-only">正在' + esc(modeLabel) + (deck ? ' · ' + esc(deck.name) : '') + '，第 ' + pos + ' / ' + total + ' 张</h1>' +
       '<div class="study-top card">' +
         '<div class="study-top-left"><span class="pill mode-pill">' + esc(modeLabel) + '</span>' +
           (deck ? '<span class="study-deck">' + esc(deck.name) + '</span>' : '') + '</div>' +

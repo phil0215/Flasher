@@ -43,11 +43,14 @@
   }
 
   function renderNotFound() {
-    return '<div class="empty"><b>找不到这个牌组</b><p>它可能已被删除，或者链接里的编号不正确。</p><a class="btn btn-primary" href="decks.html">' + icon('layers', 16) + ' 返回牌组列表</a></div>';
+    // 找不到牌组时整页只有空状态，标题必须是 h1，否则屏幕阅读器和 axe 判定页面无一级标题
+    return '<div class="empty"><h1 class="empty-title">找不到这个牌组</h1><p>它可能已被删除，或者链接里的编号不正确。</p><a class="btn btn-primary" href="decks.html">' + icon('layers', 16) + ' 返回牌组列表</a></div>';
   }
 
   root.FApp.registerPage('deck', {
     title: '牌组详情',
+    // 页面右上角已有归属本牌组的「新建卡片」，顶栏再挂一个同名红按钮就是两个一样的 CTA 上下挨着（与卡片浏览页同一处理）
+    hideNew: true,
     pickDeck: function (ctx) { return deckIdFrom(ctx); },
     render: function (ctx) {
       Store.refresh();

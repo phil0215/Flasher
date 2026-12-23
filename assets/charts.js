@@ -5,11 +5,11 @@
   var C = root.FCore;
   function esc(s) { return C ? C.esc(s) : String(s == null ? '' : s); }
 
-  // 估算坐标轴标签在 10.5px 字号下的像素宽度：中日韩全角字按 10.5px，数字 / 斜杠 / 加号按约 6.2px
+  // 估算坐标轴标签在 11.5px 字号下的像素宽度：中日韩全角字按 11.5px，数字 / 斜杠 / 加号按约 6.8px（须与 style.css 的 .c-axis 字号一致）
   function labelPx(s) {
     s = String(s == null ? '' : s);
     var w = 0;
-    for (var i = 0; i < s.length; i++) w += /[\u2e80-\u9fff\uff00-\uffef]/.test(s.charAt(i)) ? 10.5 : 6.2;
+    for (var i = 0; i < s.length; i++) w += /[\u2e80-\u9fff\uff00-\uffef]/.test(s.charAt(i)) ? 11.5 : 6.8;
     return w;
   }
 
@@ -113,10 +113,12 @@
       gridCols += 'minmax(0,1fr) ';
       monthCells += '<span class="hm-month">' + esc(monthLabels[c2] || '') + '</span>';
     }
+    // 月份标签、星期列、格子放进同一个两列网格（style.css 的 .heatmap）：标签与格子共享第 2 列的同一轨道，
+    // 不再各算各的宽度——旧写法 .hm-months 少了左侧星期列的宽度，越靠右的月份越往左偏一列。
     var html = '<div class="heatmap" role="img" aria-label="' + esc((opts.title || '热力图') + '：共 ' + total + ' 次评分，活跃 ' + active + ' 天，单日最多 ' + max + ' 次') + '">' +
       '<div class="hm-months" style="grid-template-columns:' + gridCols + '">' + monthCells + '</div>' +
-      '<div class="hm-body"><div class="hm-days" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>' +
-      '<div class="hm-grid" style="grid-template-columns:' + gridCols + '">' + cells + '</div></div>' +
+      '<div class="hm-days" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>' +
+      '<div class="hm-grid" style="grid-template-columns:' + gridCols + '">' + cells + '</div>' +
       '<div class="hm-foot"><span class="hm-meta">共 ' + total + ' 次 · 活跃 ' + active + ' 天 · 单日最高 ' + max + ' 次</span>' +
       '<span class="hm-legend">少 <i class="hm-cell lv0"></i><i class="hm-cell lv1"></i><i class="hm-cell lv2"></i><i class="hm-cell lv3"></i><i class="hm-cell lv4"></i> 多</span></div>' +
       '</div>';

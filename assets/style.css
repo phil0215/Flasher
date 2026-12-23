@@ -129,6 +129,8 @@ kbd {
   text-decoration: none;
 }
 .skip-link:focus { left: 12px; }
+/* 仅读屏可见：给学习 / 抽查运行态补一个页面级 h1，视觉上不占位 */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .noscript { padding: 40px 20px; text-align: center; color: var(--text-2); }
 
 /* ============ 外壳布局 ============ */
@@ -363,7 +365,7 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
   text-align: center; padding: 42px 20px; color: var(--text-2);
   background: var(--surface); border: 1px dashed var(--border); border-radius: var(--r-lg);
 }
-.empty b { display: block; font-size: 16px; color: var(--text); margin-bottom: 6px; }
+.empty b, .empty .empty-title { display: block; font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--text); margin: 0 0 6px; }
 .empty p { font-size: 13px; line-height: 1.6; margin: 0 auto 14px; max-width: 440px; }
 .empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .empty-inline { font-size: 13px; color: var(--text-3); line-height: 1.65; padding: 6px 0; }
@@ -498,15 +500,21 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
 .num { display: flex; flex-direction: column; align-items: flex-end; font-size: 11.5px; color: var(--text-3); }
 .num b { font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .num.hot b { color: var(--primary-ink); }
+/* <small> 默认是浏览器的 smaller（0.83em），11.5px → 9.6px 太小；与 .num 同字号 */
+.num small { font-size: 11.5px; line-height: 1.3; }
 .deck-row-actions { display: flex; gap: 2px; flex: 0 0 auto; }
 .list-footnote { font-size: 12px; color: var(--text-3); margin: 10px 4px 0; }
 
 .sub-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-3); margin-bottom: 4px; }
 .sub-crumb a { color: var(--primary-ink); text-decoration: none; }
 .quick-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
-/* 牌组详情固定 6 个快捷入口：≥1401 宽屏 6 格一行（每格 184px，说明文字刚好放得下）→ ≤1400 平板 / 小屏 3×2 → 手机 auto-fit 2 或 1 列 */
+/* 牌组详情固定 6 个快捷入口：≥1401 宽屏 6 格一行（每格 184px）→ 1025–1400 三列两行 →
+   ≤1024（平板常驻 204px 侧栏后正文只有 480–780px）改 auto-fit 220px：能用 3 列就 3 列，放不下自动落 2 列 / 1 列，说明文字不被省略号截断 */
 @media (max-width: 1400px) {
   .quick-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1024px) {
+  .quick-row { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 }
 .quick-link {
   display: flex; gap: 10px; align-items: center;
@@ -546,7 +554,8 @@ html[data-color-mode="dark"] .btn-danger { color: #FFFFFF; }
   width: 22px; height: 22px; border-radius: 999px; font-size: 12px; font-weight: 700;
   background: rgba(var(--primary-rgb), .14); color: var(--primary-ink);
 }
-.mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+/* 6 个学习模式：电脑 / 平板横屏 3×2 刚好排满两行（旧 auto-fit 在宽屏上是 4+2，第二行右边空半屏） */
+.mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .mode-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   padding: 13px 14px; border-radius: var(--r-md);
@@ -745,7 +754,8 @@ a.study-deck:hover { color: var(--primary-ink); }
 .deck-stat-list { display: flex; flex-direction: column; gap: 6px; }
 .deck-stat-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; text-decoration: none; color: inherit; }
 .deck-stat-row:hover { background: var(--surface-2); }
-.deck-stat-name { flex: 0 0 150px; min-width: 0; display: flex; flex-direction: column; }
+/* 名称列基准 150px，卡片变窄（721–800 宽平板两列布局）时可收缩到 96px，两行文字自带省略号，不会把整张卡片顶出横向滚动 */
+.deck-stat-name { flex: 0 1 150px; min-width: 96px; display: flex; flex-direction: column; }
 .deck-stat-name b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-stat-name small { font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-stat-row .hbar-track { flex: 1; }
@@ -844,55 +854,57 @@ a.study-deck:hover { color: var(--primary-ink); }
 /* ============ 图表 ============ */
 .ring { display: block; }
 .ring-big { font-size: 24px; font-weight: 700; fill: var(--text); font-family: inherit; }
-.ring-sub { font-size: 9.5px; fill: var(--text-3); font-family: inherit; }
+.ring-sub { font-size: 11px; fill: var(--text-3); font-family: inherit; }
 /* 柱图由 charts.js 按 #view 内 .card 的真实内容宽度生成 viewBox（1:1 像素，不再把 640 画布拉大成 16px 字号） */
 .chart-svg { display: block; width: 100%; height: auto; }
 .c-bar { fill: rgba(var(--primary-rgb), .55); }
 .c-bar.hot { fill: var(--primary); }
 .c-bar.zero { fill: var(--ring-bg); }
-.c-axis { font-size: 10.5px; fill: var(--text-3); font-family: inherit; }
-.c-val { font-size: 10.5px; font-weight: 600; fill: var(--text-2); font-family: inherit; }
+.c-axis { font-size: 11.5px; fill: var(--text-3); font-family: inherit; }
+.c-val { font-size: 11.5px; font-weight: 600; fill: var(--text-2); font-family: inherit; }
 .c-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
 .c-base { stroke: var(--border); stroke-width: 1.2; }
 .chart-empty { padding: 26px 10px; text-align: center; font-size: 13px; color: var(--text-3); }
 .chart-zero { position: relative; }
 .chart-empty-note { margin-top: 4px; text-align: center; font-size: 12px; color: var(--text-3); }
 
-/* 26 周热力图按 1fr 铺满会在大屏上变成 40px 的巨格：限宽 600 居中，格子稳定在 ~20px（手机仍铺满） */
-.heatmap { display: flex; flex-direction: column; gap: 4px; max-width: 600px; margin-left: auto; margin-right: auto; }
-.hm-months { display: grid; gap: 2px; font-size: 10px; color: var(--text-3); overflow: hidden; }
+/* 26 周热力图按 1fr 铺满会在大屏上变成 40px 的巨格：限宽 600 居中，格子稳定在 ~21px（手机仍铺满）。
+   整个热力图是一个两列网格：第 1 列放星期几，第 2 列放「月份标签 + 格子」——两者共享同一列轨道，月份标签与列严格对齐 */
+.heatmap { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 5px; row-gap: 4px; max-width: 600px; margin-left: auto; margin-right: auto; }
+.hm-months { grid-column: 2; grid-row: 1; display: grid; gap: 2px; font-size: 11px; line-height: 1.25; color: var(--text-3); overflow: hidden; }
 .hm-month { white-space: nowrap; overflow: visible; }
-.hm-body { display: flex; gap: 5px; align-items: stretch; }
-.hm-days { display: grid; grid-template-rows: repeat(7, 1fr); gap: 2px; font-size: 9px; color: var(--text-3); line-height: 1; }
+.hm-days { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 2px; font-size: 11px; color: var(--text-3); line-height: 1; }
 .hm-days span { display: flex; align-items: center; justify-content: center; }
 /* 列 = 周（周一 → 周日），行 = 星期几：必须按列优先填充，否则整张热力图会按行横着排错 */
-.hm-grid { flex: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); gap: 2px; min-width: 0; }
+.hm-grid { grid-column: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); gap: 2px; min-width: 0; }
 .hm-cell { display: block; width: 100%; aspect-ratio: 1 / 1; min-width: 0; border-radius: 2.5px; background: var(--ring-bg); }
 .hm-cell.hm-pad { background: transparent; }
 .hm-cell.lv1 { background: rgba(var(--primary-rgb), .25); }
 .hm-cell.lv2 { background: rgba(var(--primary-rgb), .48); }
 .hm-cell.lv3 { background: rgba(var(--primary-rgb), .74); }
 .hm-cell.lv4 { background: var(--primary); }
-.hm-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; color: var(--text-3); }
+.hm-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 0; font-size: 11.5px; color: var(--text-3); }
 .hm-legend { display: inline-flex; align-items: center; gap: 3px; }
 .hm-legend .hm-cell { width: 10px; height: 10px; min-width: 0; aspect-ratio: auto; display: inline-block; }
 
 .hbars { display: flex; flex-direction: column; gap: 8px; }
 .hbar-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
-.hbar-label { flex: 0 0 108px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 标签基准 108px、空间不够时可以收缩到 72px（超出才省略号）：768 宽平板两列卡片里不再把整行顶出 5px 横向滚动 */
+.hbar-label { flex: 0 1 108px; min-width: 72px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hbar-track { flex: 1; height: 8px; border-radius: 999px; background: var(--ring-bg); overflow: hidden; min-width: 40px; }
 .hbar-fill { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
 .hbar-val { flex: 0 0 auto; min-width: 44px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hbar-val small { color: var(--text-3); font-weight: 500; }
+.hbar-val small { color: var(--text-3); font-weight: 500; font-size: 11.5px; }
 
 .donut-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .donut { flex: 0 0 auto; }
 .donut-legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
-.donut-legend li { display: flex; align-items: center; gap: 6px; }
-.donut-legend i { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
-.donut-legend .dl-name { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.donut-legend li { display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
+.donut-legend i { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; margin-top: 4px; }
+/* 图例名称不截断：窄卡片（1024 横屏两列布局）里「年轻复习（<21 天）」放不下时换行显示完整含义 */
+.donut-legend .dl-name { flex: 1; min-width: 0; color: var(--text-2); white-space: normal; overflow-wrap: anywhere; }
 .donut-legend b { font-variant-numeric: tabular-nums; }
-.donut-legend small { width: 34px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.donut-legend small { width: 34px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; font-size: 11.5px; }
 
 /* ============ 弹窗 / 抽屉 / Toast / 命令面板 ============ */
 .modal-mask {
@@ -988,6 +1000,22 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
 .summary-pending svg { flex: 0 0 auto; color: var(--primary-ink); }
 
 /* ============ 响应式 ============ */
+/* 带触屏的电脑 / 2in1（华为 MateBook 2in1 等：主指针是鼠标或触控板，hover 可用，但屏幕支持触摸）：把偏小的控件热区抬到 ≥40px。
+   用 any-pointer 而不是 max-width：2in1 在桌面宽度下电脑断点管不到；纯鼠标的台式机 / 笔记本不命中，外观完全不变。
+   后面的 @media (hover: none) and (pointer: coarse)（平板）与 @media (max-width: 720px)（手机）仍会把热区抬到 44px。 */
+@media (any-pointer: coarse) {
+  .btn-sm, .seg-btn, .filter-chip, .select-sm, .topbar .btn-sm { min-height: 40px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .page-btn { min-width: 40px; height: 40px; }
+  .swatch { width: 36px; height: 36px; border-radius: 10px; }
+  .link-card { display: inline-flex; align-items: center; min-height: 36px; }
+  .link-btn, .link-more { min-height: 36px; display: inline-flex; align-items: center; gap: 4px; }
+  .help-section summary { min-height: 40px; display: flex; align-items: center; }
+  .row-check-hit { width: 40px; height: 40px; margin: -8px -8px -8px -12px; }
+  .row-check { width: 24px; height: 24px; }
+  .row-check:checked::after { left: 7px; top: 3px; width: 6px; height: 12px; }
+  .rail-toggle { min-height: 40px; }
+}
 @media (max-width: 980px) {
   .home-grid { grid-template-columns: minmax(0, 1fr); }
   /* 设置页数据概览：宽屏 6 格一行 → 平板 3 格一行（两行排满，不再出现 5+1 的孤格） */
@@ -996,9 +1024,12 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
 
 @media (max-width: 760px) {
   .page-stats .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 960px) {
+  /* 各牌组卡片分布：窄卡片里名称列会收缩，副标题（张数 · 待学 · 子牌组）改为可换行，不截断信息 */
+  .deck-stat-name small { white-space: normal; line-height: 1.35; }
   /* 复习记录：表格 min-width:700 —— 平板竖屏 721–1024 常驻侧栏 204px 后正文只有 ~480–700px（761 宽时缺口达 181px），
      641–740 的窄窗同样放不下，会出现表内横向滚动且牌组 / 评分后间隔 / 用时看不全。所以 ≤960 统一改为卡片行，≥961 才用表格 */
   .history-table-wrap { overflow-x: visible; background: transparent; border: none; border-radius: 0; }
@@ -1197,6 +1228,11 @@ html[data-color-mode="dark"] .toast-err { background: #B93338; color: #FFFFFF; }
   .donut-legend { min-width: 0; flex-basis: 100%; }
   .donut-legend .dl-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
   html[data-font="lg"] .drawer { width: min(470px, calc(95vw / 1.12)); }
+}
+
+@media (max-width: 480px) {
+  /* 窄手机：学习模式 6 张卡单列排下来，说明文字有足够宽度 */
+  .mode-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 380px) {

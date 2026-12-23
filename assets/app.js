@@ -144,7 +144,7 @@
     refreshThemeIcon();
     if (!view) return;
     if (!def) {
-      view.innerHTML = '<div class="empty"><b>页面脚本未加载</b><p>找不到「' + C.esc(info.label) + '」页面的脚本，请刷新页面重试。</p><a class="btn btn-primary" href="index.html">返回工作台</a></div>';
+      view.innerHTML = '<div class="empty"><h1 class="empty-title">页面脚本未加载</h1><p>找不到「' + C.esc(info.label) + '」页面的脚本，请刷新页面重试。</p><a class="btn btn-primary" href="index.html">返回工作台</a></div>';
       return;
     }
     currentDef = def;
@@ -153,7 +153,7 @@
     try {
       html = def.render(currentCtx);
     } catch (e) {
-      html = '<div class="empty"><b>页面渲染出错</b><p>' + C.esc((e && e.message) || String(e)) + '</p></div>';
+      html = '<div class="empty"><h1 class="empty-title">页面渲染出错</h1><p>' + C.esc((e && e.message) || String(e)) + '</p></div>';
     }
     view.innerHTML = warn + html;
     if (def.afterRender) { try { def.afterRender(currentCtx); } catch (e2) {} }

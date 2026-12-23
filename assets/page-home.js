@@ -200,7 +200,7 @@
           '<div class="hero-actions">' +
             (Store.todayDue > 0 ? '<a class="btn btn-primary btn-lg" href="study.html?start=1">' + icon('play', 18) + ' 开始今日学习</a>' : '') +
             '<a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a>' +
-            '<button class="btn btn-ghost" type="button" data-action="new-note">' + icon('plus', 16) + ' 新建卡片</button>' +
+            // 「新建卡片」只保留顶栏那一个红色主按钮：hero 里再放一个同名 ghost 按钮，和顶栏红按钮上下重复
           '</div>' +
         '</div>' +
         '<div class="hero-goal">' +

@@ -155,6 +155,7 @@
     var pos = q.idx + 1, total = q.queue.length;
     var pct = Math.round(q.idx / Math.max(1, total) * 100);
     return '<div class="page page-quiz page-quiz-run">' +
+      '<h1 class="sr-only">' + (q.fromWrong ? '错题重做' : '随机抽查') + (vm.deck ? ' · ' + esc(vm.deck.name) : '') + '，第 ' + pos + ' / ' + total + ' 题</h1>' +
       '<div class="study-top card">' +
         '<div class="study-top-left"><span class="pill mode-pill">' + (q.fromWrong ? '错题重做' : '随机抽查') + '</span>' +
           (vm.deck ? '<span class="study-deck">' + esc(vm.deck.name) + '</span>' : '') + '</div>' +
