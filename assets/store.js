@@ -487,8 +487,7 @@
     },
 
     // ---------- 学习队列 ----------
-    // 旧调用：buildQueue(deckId, false) → 今日到期；buildQueue(deckId, true) → 专项练习（只取复习卡随机）
-    // 新调用：buildQueue(deckId, {mode:'due'|'cram'|'wrong'|'new'|'review'|'random'|'custom', limit, order, tag, queue})
+    // buildQueue(deckId, {mode:'due'|'cram'|'wrong'|'new'|'review'|'random', limit, order, tag})
     buildQueue: function (deckId, opts) {
       var state = this.state;
       var t = S.today();
@@ -497,11 +496,6 @@
       var idset = {};
       ids.forEach(function (id) { idset[id] = true; });
       var cards = state.cards.filter(function (c) { return idset[c.deckId] && c.suspended === 0; });
-
-      if (opts === true) {
-        var cramPool = cards.filter(function (c) { return c.state === S.STATE_REVIEW; });
-        return shuffle(cramPool).map(function (c) { return c.id; });
-      }
 
       var o = (opts && typeof opts === 'object') ? opts : {};
       var mode = o.mode || 'due';
@@ -530,11 +524,6 @@
       if (mode === 'random' || mode === 'all') {
         var all = shuffle(cards.slice()).map(function (c) { return c.id; });
         return o.limit > 0 ? all.slice(0, o.limit) : all;
-      }
-      if (mode === 'custom' && Array.isArray(o.queue)) {
-        var valid = {};
-        cards.forEach(function (c) { valid[c.id] = true; });
-        return o.queue.filter(function (id) { return valid[id]; });
       }
 
       var introduced = {};
@@ -896,16 +885,9 @@
     },
 
     // ---------- 统计查询 ----------
+    // 热力图数据与柱状图数据是同一口径（近 days 天每天评分次数），只保留一份实现，避免日后两处口径改歪
     heatmap: function (days) {
-      var t = S.today();
-      var start = t - days + 1;
-      var map = {};
-      this.state.revlog.forEach(function (r) {
-        if (r.day >= start && r.day <= t) map[r.day] = (map[r.day] || 0) + 1;
-      });
-      var out = [];
-      for (var d = start; d <= t; d++) out.push({ day: d, count: map[d] || 0 });
-      return out;
+      return this.dailyCounts(days);
     },
 
     dailyCounts: function (days) {

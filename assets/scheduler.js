@@ -52,7 +52,9 @@
   function fmtMinutes(mins) {
     if (!(mins > 0)) return '不到1分钟';
     if (mins < 1) return '不到1分钟';
-    if (mins < 60) return Math.round(mins) + '分钟';
+    // 先四舍五入再判断档位：59.5~59.99 分钟要进位成「1.0小时」，不能显示「60分钟」
+    var rounded = Math.round(mins);
+    if (rounded < 60) return rounded + '分钟';
     var h = mins / 60;
     return h.toFixed(h < 10 ? 1 : 0) + '小时';
   }

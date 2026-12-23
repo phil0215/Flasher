@@ -116,10 +116,13 @@
     var first = Store.getCard(ids[0]);
     var cur = first && Store.getDeck(first.deckId) ? first.deckId : FUI.defaultDeckId();
     C.openModal(
+      // 用 form 包起来：鼠标点「移动」或键盘在目标牌组下拉框里按回车都会走到同一个提交路径
+      '<form data-form="action" data-submit-action="browse-bulk-move-ok" novalidate>' +
       '<div class="modal-head"><h2>移动 ' + ids.length + ' 张卡片</h2><button class="icon-btn" type="button" data-modal-close aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="modal-body"><div class="field"><label for="bulkMoveSelect">目标牌组</label><select id="bulkMoveSelect" class="select" data-autofocus>' + FUI.deckOptions(cur) + '</select></div>' +
       '<p class="hint">移动只改变卡片所属牌组，不改变复习进度。</p></div>' +
-      '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>取消</button><button class="btn btn-primary" type="button" data-action="browse-bulk-move-ok">移动</button></div>',
+      '<div class="modal-foot"><button class="btn btn-ghost" type="button" data-modal-close>取消</button><button class="btn btn-primary" type="submit" data-primary-submit>移动</button></div>' +
+      '</form>',
       { small: true }
     );
   }

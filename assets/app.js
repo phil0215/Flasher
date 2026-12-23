@@ -492,8 +492,8 @@
     var t = ev.target;
     var tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(t && t.isContentEditable);
-    // 单行输入框回车走表单主按钮（新建卡片时不要误触“保存并再添一张”）
-    if (ev.key === 'Enter' && tag === 'INPUT' && t && t.closest) {
+    // 弹窗表单里按回车走主按钮（单行输入框 / 下拉框都算；新建卡片时不要误触“保存并再添一张”）
+    if (ev.key === 'Enter' && (tag === 'INPUT' || tag === 'SELECT') && t && t.closest) {
       var formEl = t.closest('form[data-form]');
       var primary = formEl ? formEl.querySelector('[data-primary-submit]') : null;
       if (primary) {

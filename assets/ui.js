@@ -350,6 +350,11 @@
     var kind = form.getAttribute('data-form');
     if (kind === 'deck') submitDeckForm(form);
     else if (kind === 'note') submitNoteForm(form, ev);
+    else if (kind === 'action') {
+      // 通用弹窗表单（例如卡片浏览的「移动到牌组」）：回车 / 提交主按钮 → 交给页面自己的 action 处理
+      var act = form.getAttribute('data-submit-action');
+      if (act && root.FApp && root.FApp.dispatchAction) root.FApp.dispatchAction(act, form, ev);
+    }
   }
 
   root.FUI = {
