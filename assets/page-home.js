@@ -81,7 +81,7 @@
           '<li><i class="qdot q-rev"></i>复习<b>' + qRev + '</b></li>' +
           '<li><i class="qdot q-new"></i>新卡<b>' + qNew + '</b></li>' +
         '</ul>' +
-        '<div class="card-actions"><a class="btn btn-primary" href="study.html">' + icon('play', 16) + ' 开始今日学习</a><a class="btn btn-ghost btn-sm" href="study.html?mode=cram">专项练习</a></div>';
+        '<div class="card-actions"><a class="btn btn-primary" href="study.html?start=1">' + icon('play', 16) + ' 开始今日学习</a><a class="btn btn-ghost btn-sm" href="study.html?mode=cram">专项练习</a></div>';
     }
     return '<section class="card"><div class="card-head"><h2>' + icon('zap', 18) + ' 今日队列</h2><span class="count-badge">' + total + '</span></div>' + body + '</section>';
   }
@@ -198,7 +198,7 @@
           '<h1>' + esc(greeting()) + '，' + greetingText() + '</h1>' +
           '<p class="hero-sub">' + heroSub + '</p>' +
           '<div class="hero-actions">' +
-            (Store.todayDue > 0 ? '<a class="btn btn-primary btn-lg" href="study.html">' + icon('play', 18) + ' 开始今日学习</a>' : '') +
+            (Store.todayDue > 0 ? '<a class="btn btn-primary btn-lg" href="study.html?start=1">' + icon('play', 18) + ' 开始今日学习</a>' : '') +
             '<a class="btn btn-ghost" href="quiz.html">' + icon('shuffle', 16) + ' 随机抽查</a>' +
             '<button class="btn btn-ghost" type="button" data-action="new-note">' + icon('plus', 16) + ' 新建卡片</button>' +
           '</div>' +

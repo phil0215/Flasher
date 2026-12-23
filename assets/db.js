@@ -463,6 +463,11 @@
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 4294967296;
     }
+    // 全新空白库（只有一个没动过的空「默认牌组」）点「载入示例数据」时，把这个空壳收走，让示例状态就是干净的 4 个示例牌组；
+    // 已有任何卡片 / 笔记 / 历史或改过名的库一律不碰，只在末尾追加
+    if (state.decks.length === 1 && state.decks[0].id === 1 && state.decks[0].name === '默认牌组' && state.cards.length === 0 && state.notes.length === 0 && state.revlog.length === 0) {
+      state.decks = [];
+    }
     var deckIds = [];
     var DAY_MS = 86400000;
     // 示例牌组 23 天前建好、卡片 22 天前加入、历史只落在最近 21 天，避免出现「复习记录早于创建 / 首次学习」的时间穿越
@@ -560,17 +565,32 @@
       if (startDay > endDay) startDay = endDay;
       var spanDays = endDay - startDay + 1;
       var count = Math.min(spanDays, 4 + Math.floor(rnd() * 7));
+      var cardLogs = [];
       for (var j = 0; j < count; j++) {
         var day = j === count - 1 ? endDay : (startDay + Math.floor(rnd() * spanDays));
         var ts = demoTs(day);
         var g = grades[Math.floor(rnd() * grades.length)];
         var baseIv = c.interval > 0 ? c.interval : 2;
         var ia = g === 0 ? 1 : g === 1 ? Math.max(1, Math.round(baseIv * 0.8)) : g === 2 ? Math.max(1, Math.round(baseIv * 1.6)) : Math.max(2, Math.round(baseIv * 2.1));
-        state.revlog.push(normalizeRevlog({
+        var logRow = normalizeRevlog({
           id: nextId(state, 'revlog'), cardId: c.id, ts: ts, day: S.dayNum(ts), grade: g,
           intervalAfter: ia, elapsed: 5 + Math.floor(rnd() * 22)
-        }));
+        });
+        state.revlog.push(logRow);
+        cardLogs.push(logRow);
         addedRev++;
+      }
+      // 示例数据也要自洽：复习阶段且遗忘次数为 0 的卡，最近一次评分不能是「重来」
+      // （真实调度里复习卡评「重来」必定遗忘次数 +1 并进入重学中，否则抽屉里会出现「重来 + 复习遗忘次数 0 + 复习中」的矛盾）
+      if (c.state === S.STATE_REVIEW && c.lapses === 0 && cardLogs.length) {
+        var lastRow = cardLogs[0];
+        for (var k = 1; k < cardLogs.length; k++) {
+          if (cardLogs[k].ts > lastRow.ts || (cardLogs[k].ts === lastRow.ts && cardLogs[k].id > lastRow.id)) lastRow = cardLogs[k];
+        }
+        if (lastRow.grade === 0) {
+          lastRow.grade = 2;
+          lastRow.intervalAfter = Math.max(1, Math.round((c.interval > 0 ? c.interval : 2) * 1.6));
+        }
       }
     });
     return { decks: deckIds.length, notes: DEMO_NOTES.length, cards: cardIds.length, revlog: addedRev };

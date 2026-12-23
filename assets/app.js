@@ -688,7 +688,6 @@
       C.applyTheme();
       render();
     },
-    getCurrent: function () { return current; },
     getCtx: function () { return currentCtx; }
   };
 

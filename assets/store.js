@@ -254,16 +254,6 @@
       return null;
     },
 
-    deckDepth: function (deck) {
-      var depth = 0, cur = deck, guard = 0;
-      while (cur && cur.parentId > 0 && guard < 32) {
-        var p = this.getDeck(cur.parentId);
-        if (!p || p.id === cur.id) break;
-        depth++; cur = p; guard++;
-      }
-      return depth;
-    },
-
     // 按「父 → 子」顺序展开牌组列表
     deckRows: function () {
       var decks = this.state.decks;
@@ -1016,12 +1006,6 @@
     avgElapsedSec: function () {
       var n = this.state.revlog.length;
       return n > 0 ? this.totalElapsedSec() / n : 0;
-    },
-
-    todayElapsedSec: function () {
-      var t = S.today(), s = 0;
-      this.state.revlog.forEach(function (r) { if (r.day === t) s += r.elapsed || 0; });
-      return s;
     },
 
     // 各顶层牌组卡片与到期分布，用于统计页

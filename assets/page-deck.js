@@ -74,7 +74,7 @@
           '<button class="btn btn-ghost btn-sm" type="button" data-action="edit-deck" data-id="' + id + '">' + icon('edit', 15) + ' 编辑牌组</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-action="new-deck" data-parent="' + id + '">' + icon('folder', 15) + ' 新建子牌组</button>' +
           '<button class="btn btn-danger-ghost btn-sm" type="button" data-action="delete-deck" data-id="' + id + '">' + icon('trash', 15) + ' 删除</button>' +
-          '<a class="btn btn-primary" href="study.html?deck=' + id + '">' + icon('play', 16) + ' 开始学习</a>' +
+          '<a class="btn btn-primary" href="study.html?deck=' + id + '&start=1">' + icon('play', 16) + ' 开始学习</a>' +
         '</div>' +
       '</div>';
 
@@ -92,7 +92,7 @@
 
       // 快捷入口
       var quick = '<section class="quick-row">' +
-        '<a class="quick-link" href="study.html?deck=' + id + '">' + icon('play', 18) + '<span><b>开始学习</b><small>今日可学 ' + queue.length + ' 张</small></span></a>' +
+        '<a class="quick-link" href="study.html?deck=' + id + '&start=1">' + icon('play', 18) + '<span><b>开始学习</b><small>今日可学 ' + queue.length + ' 张</small></span></a>' +
         '<a class="quick-link" href="study.html?deck=' + id + '&mode=cram">' + icon('zap', 18) + '<span><b>专项练习</b><small>只练复习卡，不改调度</small></span></a>' +
         '<a class="quick-link" href="quiz.html?deck=' + id + '">' + icon('shuffle', 18) + '<span><b>随机抽查</b><small>自测对错，给出正确率</small></span></a>' +
         '<a class="quick-link" href="browse.html?deck=' + id + '">' + icon('cards', 18) + '<span><b>浏览卡片</b><small>共 ' + counts.total + ' 张</small></span></a>' +

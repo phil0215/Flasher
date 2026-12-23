@@ -450,6 +450,7 @@
             (st.undoStack.length > 0 ? '<button class="btn btn-ghost" type="button" data-action="study-undo">' + icon('undo', 16) + ' 撤销上一次评分</button>' : '') +
             (sm.wrongIds.length > 0 ? '<button class="btn btn-primary" type="button" data-action="study-redo-wrong">' + icon('refresh', 16) + ' 加强重练错题（' + sm.wrongIds.length + '）</button>' : '') +
             '<button class="btn btn-ghost" type="button" data-action="study-restart">' + icon('undo', 16) + ' 再来一轮</button>' +
+            '<a class="btn btn-ghost" href="study.html">' + icon('flag', 16) + ' 换个模式</a>' +
             '<a class="btn btn-ghost" href="index.html">' + icon('home', 16) + ' 返回工作台</a>' +
             '<a class="btn btn-ghost" href="stats.html">' + icon('stats', 16) + ' 查看统计</a>' +
           '</div>' +
@@ -481,6 +482,18 @@
         tag: ctx.tag || '',
         timeLimit: (Number.isFinite(minVal) && minVal >= 0) ? minVal : defaultLimit
       });
+      // 从工作台 / 牌组页的「开始今日学习 / 开始学习」点进来（?start=1）时直接开考，不再让人多点一次「开始学习」；
+      // 队列为空时安静地留在设置页，由用户自己换模式，不弹误导性的报错
+      if (String(ctx.start) === '1') {
+        var q0 = buildQueueFor(st);
+        if (q0.length > 0) {
+          st.queue = q0.slice();
+          st.startTs = Date.now(); st.cardShownAt = Date.now();
+          st.phase = 'running'; st.noSchedule = false;
+          st.limitDeadline = st.timeLimit > 0 ? Date.now() + st.timeLimit * 60000 : 0;
+          startTimer();
+        }
+      }
     },
     render: function () {
       Store.refresh();
