@@ -342,6 +342,7 @@
 
   // ---------- 弹窗 / 抽屉 ----------
   var confirmCb = null;
+  var modalCloseCb = null;
   var lastModalFocus = null;
   var modalReturnSelector = null;
   var lastDrawerFocus = null;
@@ -402,6 +403,7 @@
     var mr = document.getElementById('modalRoot');
     if (!mr) return;
     if (!mr.innerHTML) { lastModalFocus = document.activeElement; modalReturnSelector = null; }
+    modalCloseCb = typeof opts.onClose === 'function' ? opts.onClose : null;
     if (opts.returnFocusSelector) modalReturnSelector = opts.returnFocusSelector;
     mr.innerHTML = '<div class="modal-mask" data-modal-mask><div class="modal' + (opts.wide ? ' modal-wide' : '') + (opts.small ? ' modal-sm' : '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
     var modal = mr.querySelector('.modal');
@@ -420,17 +422,23 @@
     if (mr) mr.innerHTML = '';
     document.documentElement.classList.remove('has-modal');
     confirmCb = null;
+    var onClose = modalCloseCb; modalCloseCb = null;
     var prev = lastModalFocus; lastModalFocus = null;
     var afterSel = modalReturnSelector; modalReturnSelector = null;
+    var finishClose = function () {
+      if (onClose) { try { onClose(); } catch (e) {} }
+    };
     if (afterSel) {
       var afterEl = null;
       try { afterEl = document.querySelector(afterSel); } catch (e) {}
       if (afterEl && afterEl.focus) {
         try { afterEl.focus({ preventScroll: true }); } catch (e) { try { afterEl.focus(); } catch (e2) {} }
+        finishClose();
         return;
       }
     }
     restoreFocus(prev);
+    finishClose();
   }
   function openConfirm(opts) {
     confirmCb = opts.onOk || null;
@@ -442,7 +450,7 @@
       // 所有确认弹窗默认把焦点放在「取消 / 继续」这一侧，而不是主操作按钮：
       // 删除、清空等危险操作本来就不能一按回车就执行；「结束本次学习 / 抽查」这类弹窗若默认聚焦「结束并查看小结」，
       // 用户按 Esc 唤出确认后顺手再按一次回车就会把做到一半的练习直接结束。想要继续，回车 / 空格都留在安全选项上。
-      { small: true, focusSelector: '.modal-foot .btn-ghost[data-modal-close]', returnFocusSelector: opts.returnFocusSelector }
+      { small: true, focusSelector: '.modal-foot .btn-ghost[data-modal-close]', returnFocusSelector: opts.returnFocusSelector, onClose: opts.onClose }
     );
   }
   function runConfirm() {
@@ -450,6 +458,7 @@
     confirmCb = null;
     var r = cb ? cb() : undefined;
     if (r !== false) closeModal();
+    else confirmCb = cb;
   }
   function openDrawer(html, opts) {
     opts = opts || {};

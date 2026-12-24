@@ -14,6 +14,7 @@
   };
 
   var st = makeState({});
+  var trackedModalOpen = false;
 
   function makeState(cfg) {
     return {
@@ -234,6 +235,12 @@
   }
 
   function finish(reason) {
+    // 限时到点自动结算时，若还停在「结束本次学习 / 题号总览 / 做题轨迹」弹窗上，先收掉弹窗，避免小结被旧弹窗盖住
+    // （新建卡片弹窗不在此列，不能把用户没保存的草稿一并关掉）
+    if (reason === 'timeout' && trackedModalOpen) {
+      trackedModalOpen = false;
+      C.closeModal();
+    }
     clearTimer();
     if (st.runStartTs) {
       st.accMs = activeElapsedMs();
@@ -254,12 +261,14 @@
       root.FApp.rerender(true);
       return;
     }
+    trackedModalOpen = true;
     C.openConfirm({
       title: '结束本次学习？',
       message: '已完成的 ' + st.results.length + ' 次评分会保留，未完成的不记录。',
       okText: '结束并查看小结', cancelText: '继续学习',
       returnFocusSelector: '#view',
-      onOk: function () { finish('exit'); }
+      onClose: function () { trackedModalOpen = false; },
+      onOk: function () { trackedModalOpen = false; finish('exit'); }
     });
   }
 
@@ -277,7 +286,8 @@
       }).join('') + '</div>' +
       '<p class="hint">按顺序作答；已评分的卡片可以通过「撤销」回退，学习中未到期的卡片会自动排到队尾。</p>' +
       '</div>';
-    C.openModal(html, { small: true, returnFocusSelector: '#view' });
+    trackedModalOpen = true;
+    C.openModal(html, { small: true, returnFocusSelector: '#view', onClose: function () { trackedModalOpen = false; } });
   }
 
   function openTrail() {
@@ -292,7 +302,8 @@
             return '<li>' + FUI.gradePill(r.grade) + '<span class="trail-when">' + esc(C.fmtDateTime(r.ts)) + '</span><span class="trail-meta">间隔 ' + esc(FUI.intervalAfterText(r)) + ' · 用时 ' + esc(C.fmtDuration(r.elapsed)) + '</span></li>';
           }).join('') + '</ol>') +
       '</div>';
-    C.openModal(html, { small: true, returnFocusSelector: '#view' });
+    trackedModalOpen = true;
+    C.openModal(html, { small: true, returnFocusSelector: '#view', onClose: function () { trackedModalOpen = false; } });
   }
 
   // ---------- 渲染：设置 ----------
@@ -477,6 +488,18 @@
 
   // 小结页「再来一轮（含 Enter 快捷键）」统一走这里：有队列就重开，没有就回到设置页并说明原因
   function restartFromSummary() {
+    // 加强练习（无调度重练）的「再来一轮」应重练同一批卡片：不能切回普通调度后提示“还有学习卡片没到时间”卡在小结页
+    if (st.noSchedule && st.mode !== 'cram' && st.mode !== 'random') {
+      var extraIds = (st.queue || []).filter(function (id) {
+        var c = Store.getCard(id);
+        return !!c && c.suspended !== 1;
+      });
+      if (extraIds.length > 0) { startSession(extraIds, true); return; }
+      C.toast('当前没有可重练的卡片', 'err');
+      st.phase = 'setup';
+      root.FApp.rerender(true);
+      return;
+    }
     st.noSchedule = false;
     var q2 = buildQueueFor(st);
     if (q2.length === 0) {
@@ -502,6 +525,7 @@
     isBusy: function () { return !!(st && st.phase === 'running'); },
     init: function (ctx) {
       clearTimer();
+      trackedModalOpen = false;
       var mode = ctx.mode && MODES[ctx.mode] ? ctx.mode : 'due';
       // 未在链接里显式指定 min 时，沿用「设置 → 默认限时」；显式 min=0 才表示本次不限时
       var hasMin = ctx.min !== undefined && ctx.min !== null && String(ctx.min) !== '';

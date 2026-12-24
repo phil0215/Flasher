@@ -35,10 +35,16 @@
     if (!d) return;
     if (Store.state.decks.length <= 1) { C.toast('至少保留一个牌组', 'err'); return; }
     var counts = Store.stateCountsFor(id);
+    var directKids = Store.childrenOf(id).length;
     var kids = Store.descendants(id).length - 1;
+    var subCopy = '';
+    if (kids > 0) {
+      subCopy = directKids === kids ? '及其 ' + kids + ' 个子牌组'
+        : '及其全部下级牌组（' + directKids + ' 个直接子牌组、' + (kids - directKids) + ' 个更深层牌组）';
+    }
     C.openConfirm({
       title: '删除牌组「' + d.name + '」',
-      message: '将同时删除该牌组' + (kids > 0 ? '及其 ' + kids + ' 个子牌组' : '') + '下的 ' + counts.total + ' 张卡片（含笔记与复习记录），无法恢复。',
+      message: '将同时删除该牌组' + subCopy + '下的 ' + counts.total + ' 张卡片（含笔记与复习记录），无法恢复。',
       okText: '删除', danger: true,
       onOk: function () {
         Store.deleteDeck(id);
