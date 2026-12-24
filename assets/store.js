@@ -388,8 +388,9 @@
       n.back = back;
       n.tags = normalizeTags(tags);
       n.modified = Date.now();
-      var c = this.getCardByNote(noteId);
-      if (c) c.deckId = deckId;
+      // 一条笔记可能在鸿蒙端备份里对应多张卡片：编辑笔记所属牌组时，全部关联卡片一起移动，
+      // 不能只改 getCardByNote 取到的第一张，否则其余卡片会留在旧牌组、和笔记归属分裂。
+      this.state.cards.forEach(function (c) { if (c.noteId === noteId) c.deckId = deckId; });
       this.persist();
     },
 
@@ -405,17 +406,19 @@
       this.persist();
     },
 
-    // 批量删除卡片（连同笔记与复习记录）
+    // 批量删除卡片（连同没有其他卡片引用的笔记与对应复习记录）
     deleteCards: function (cardIds) {
       var idset = {};
       (cardIds || []).forEach(function (id) { idset[id] = true; });
-      var noteIds = {};
       var removed = 0;
       this.state.cards = this.state.cards.filter(function (c) {
-        if (idset[c.id]) { noteIds[c.noteId] = true; removed++; return false; }
+        if (idset[c.id]) { removed++; return false; }
         return true;
       });
-      this.state.notes = this.state.notes.filter(function (n) { return !noteIds[n.id]; });
+      // 同一条笔记可能对应多张卡片：只删其中一张时保留笔记，等最后一张关联卡片删掉后再清理笔记，避免其余卡片变成「笔记已丢失」
+      var liveNotes = {};
+      this.state.cards.forEach(function (c) { if (c.noteId > 0) liveNotes[c.noteId] = true; });
+      this.state.notes = this.state.notes.filter(function (n) { return !!liveNotes[n.id]; });
       this.state.revlog = this.state.revlog.filter(function (r) { return !idset[r.cardId]; });
       this.state.marked = (this.state.marked || []).filter(function (cid) { return !idset[cid]; });
       this.persist();
@@ -435,8 +438,16 @@
           noteTouched[c.noteId] = true;
         }
       });
+      // 多卡笔记被拆到不同牌组时，笔记的归属牌组跟随仍在原牌组的第一张卡片（全部移动时就是目标牌组）
+      var firstDeck = {};
+      this.state.cards.forEach(function (c) {
+        if (firstDeck[c.noteId] === undefined) firstDeck[c.noteId] = c.deckId;
+      });
       this.state.notes.forEach(function (n) {
-        if (noteTouched[n.id]) { n.deckId = deckId; n.modified = Date.now(); }
+        if (noteTouched[n.id]) {
+          if (firstDeck[n.id] !== undefined) n.deckId = firstDeck[n.id];
+          n.modified = Date.now();
+        }
       });
       if (moved > 0) this.persist();
       return moved;
@@ -761,14 +772,21 @@
       return list;
     },
 
-    // 所有标签及数量（只统计仍有关联卡片的笔记，避免历史孤儿笔记把标签计数撑大）
+    // 所有标签及数量：按实际卡片计数，与按标签筛选后列表里的卡片数保持一致
+    // （多卡笔记的每张卡片都算一张；同一张卡片的重复标签只计一次；没有关联卡片的孤儿笔记不计入）
     tagList: function () {
-      var liveNotes = {};
-      this.state.cards.forEach(function (c) { if (c.noteId > 0) liveNotes[c.noteId] = true; });
+      var noteById = {};
+      this.state.notes.forEach(function (n) { noteById[n.id] = n; });
       var map = {};
-      this.state.notes.forEach(function (n) {
-        if (!liveNotes[n.id]) return;
-        String(n.tags || '').split(/[\s,，]+/).filter(Boolean).forEach(function (tg) { map[tg] = (map[tg] || 0) + 1; });
+      this.state.cards.forEach(function (c) {
+        var n = noteById[c.noteId];
+        if (!n) return;
+        var seen = {};
+        String(n.tags || '').split(/[\s,，]+/).filter(Boolean).forEach(function (tg) {
+          if (seen[tg]) return;
+          seen[tg] = true;
+          map[tg] = (map[tg] || 0) + 1;
+        });
       });
       return Object.keys(map).map(function (t) { return { tag: t, count: map[t] }; })
         .sort(function (a, b) { return b.count - a.count || a.tag.localeCompare(b.tag, 'zh'); });

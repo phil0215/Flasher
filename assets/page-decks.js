@@ -28,6 +28,8 @@
     }).join('');
   }
 
+  var pendingDeleted = '';
+
   function deleteDeck(id) {
     var d = Store.getDeck(id);
     if (!d) return;
@@ -49,8 +51,20 @@
 
   root.FApp.registerPage('decks', {
     title: '牌组',
+    init: function (ctx) {
+      pendingDeleted = (ctx && ctx.deleted) ? String(ctx.deleted) : '';
+      // 提醒只展示一次：清掉地址栏的 ?deleted=…，刷新页面不再重复弹「已删除牌组」
+      if (pendingDeleted && root.history && root.history.replaceState) {
+        try { root.history.replaceState(null, '', root.location.pathname); } catch (e) {}
+      }
+    },
     render: function () {
       Store.refresh();
+      if (pendingDeleted) {
+        var deletedName = pendingDeleted;
+        pendingDeleted = '';
+        C.toast('已删除牌组「' + deletedName + '」', 'ok');
+      }
       var rows = Store.deckRows();
       var rootCount = rows.filter(function (r) { return r.depth === 0; }).length;
       var st = Store.state.settings;

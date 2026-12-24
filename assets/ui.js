@@ -157,7 +157,11 @@
     var editing = !!n;
     noteAddCount = 0;
     var card = editing ? Store.getCardByNote(noteId) : null;
-    var dId = editing ? (card ? card.deckId : n.deckId) : ((deckId > 0 && Store.getDeck(deckId)) ? deckId : defaultDeckId());
+    // 编辑时优先用调用方传来的当前卡片所属牌组：多卡笔记从第二张卡片的抽屉打开编辑时，
+    // 不能总显示 getCardByNote 取到的第一张卡片的牌组，否则保存后会把整条笔记移错牌组。
+    var dId = editing
+      ? ((deckId > 0 && Store.getDeck(deckId)) ? deckId : ((card && Store.getDeck(card.deckId)) ? card.deckId : n.deckId))
+      : ((deckId > 0 && Store.getDeck(deckId)) ? deckId : defaultDeckId());
     var html = '<form data-form="note" novalidate>' +
       '<div class="modal-head"><h2>' + (editing ? '编辑卡片' : '新建卡片') + '</h2><button class="icon-btn" type="button" data-modal-close aria-label="关闭">' + icon('x') + '</button></div>' +
       '<div class="modal-body">' +
@@ -312,7 +316,7 @@
     var cb = drawerState.onChanged;
     if (act === 'edit') {
       var noteId = c.noteId;
-      openNoteDialog(noteId, null, function () {
+      openNoteDialog(noteId, c.deckId, function () {
         drawerState = { cardId: cardId, onChanged: cb };
         refreshDrawer('edit');
         if (cb) cb();
@@ -329,13 +333,14 @@
       refreshDrawer('suspend');
       if (cb) cb();
     } else if (act === 'delete') {
-      var nid = c.noteId;
       C.openConfirm({
-        title: '删除卡片', message: '将同时删除这张卡片对应的笔记与全部复习记录，无法恢复。',
+        title: '删除卡片',
+        message: '将删除这张卡片与它的全部复习记录；如果这条笔记没有其他卡片，笔记也会一并删除，无法恢复。',
         okText: '删除', danger: true,
         onOk: function () {
           if (drawerState) drawerState.onChanged = null;
-          Store.deleteNote(nid);
+          // 只删当前这张卡片的记录与星标；共享同一笔记的其他卡片保留下来，最后一张删完才清理笔记
+          Store.deleteCards([cardId]);
           var delSaved = Store.lastPersistOk !== false;
           C.closeDrawer(); drawerState = null;
           C.toastSaved(delSaved, '已删除卡片', '已从当前页面删除卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');

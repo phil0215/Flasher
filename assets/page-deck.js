@@ -36,8 +36,8 @@
           root.FApp.rerender(true);
           return;
         }
-        C.toast('已删除牌组「' + d.name + '」', 'ok');
-        root.location.href = 'decks.html';
+        // 跳转到牌组列表后由列表页弹出「已删除牌组」提示；在跳转前 toast 会随当前页面卸载而看不见
+        root.location.href = 'decks.html?deleted=' + encodeURIComponent(d.name);
       }
     });
   }
