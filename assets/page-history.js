@@ -74,6 +74,7 @@
     },
     render: function () {
       Store.refresh();
+      if (st.deckId > 0 && !Store.getDeck(st.deckId)) st.deckId = 0;
       var head = '<div class="page-head"><div><h1>' + icon('history', 22) + ' 复习记录</h1><p class="page-desc">按时间倒序查看每一次评分：评分结果、评分后的间隔与用时。点击卡片可打开详情抽屉。</p></div>' +
         '<div class="page-actions"><a class="btn btn-ghost btn-sm" href="stats.html">' + icon('stats', 15) + ' 学习统计</a><a class="btn btn-ghost btn-sm" href="settings.html">' + icon('download', 15) + ' 备份数据</a></div></div>';
       var toolbar = '<div class="browse-toolbar card">' +

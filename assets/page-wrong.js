@@ -47,6 +47,7 @@
     },
     render: function () {
       Store.refresh();
+      if (st.deckId > 0 && !Store.getDeck(st.deckId)) st.deckId = 0;
       var all = allWrong();
       var paused = pausedWrong();
       var pages = Math.max(1, Math.ceil(all.length / st.pageSize));

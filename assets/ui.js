@@ -102,8 +102,15 @@
     var name = fval(form, 'name').trim().slice(0, 40);
     if (!name) { C.toast('请输入牌组名称', 'err'); return; }
     var parentId = C.clampInt(fval(form, 'parentId'), -1, 1e9, -1);
-    if (parentId > 0 && !Store.getDeck(parentId)) parentId = -1;
-    if (id > 0 && parentId > 0 && excludeTree(id)[parentId]) {
+    var formExclude = id > 0 ? excludeTree(id) : null;
+    if (parentId > 0 && !Store.getDeck(parentId)) {
+      // 弹窗打开期间另一标签页删掉了所选父牌组：不能悄悄改成顶层牌组后还报“已保存”，让用户重选
+      var parentSel = form.elements ? form.elements.parentId : null;
+      if (parentSel) parentSel.innerHTML = deckOptions(-1, { none: true, noneLabel: '无（顶层牌组）', exclude: formExclude });
+      C.toast('所选父牌组已在其他标签页被删除，请重新选择父牌组', 'err');
+      return;
+    }
+    if (id > 0 && parentId > 0 && formExclude[parentId]) {
       C.toast('不能把牌组设为自己的子牌组', 'err');
       return;
     }
@@ -140,13 +147,20 @@
       if (easyEl && easyEl.focus) { try { easyEl.focus(); } catch (e) {} }
       return;
     }
-    Store.saveDeck(data);
-    var saved = Store.lastPersistOk !== false;
+    var savedId = Store.saveDeck(data);
     var cb = dialogCb;
+    if (!savedId) {
+      // 编辑的牌组已被其他标签页删除：saveDeck 不会落库，不能接着弹“已保存牌组”
+      C.closeModal();
+      C.toast('保存失败：这个牌组已在其他标签页被删除', 'err');
+      if (cb && cb.onDone) cb.onDone(null);
+      return;
+    }
+    var saved = Store.lastPersistOk !== false;
     C.closeModal();
     if (saved) C.toast(id > 0 ? '已保存牌组：' + name : '已创建牌组：' + name, 'ok');
     else C.toast('牌组已保存到当前页面，但写入本机存储失败，刷新后会丢失；请先导出备份', 'err');
-    if (cb && cb.onDone) cb.onDone(Store.getDeck(data.id > 0 ? id : Store.state.seq.deck) || null);
+    if (cb && cb.onDone) cb.onDone(Store.getDeck(savedId) || null);
   }
 
   // ---------- 新建 / 编辑卡片弹窗 ----------
@@ -184,15 +198,32 @@
 
   function submitNoteForm(form, ev) {
     var noteId = C.clampInt(fval(form, 'noteId'), 0, 1e9, 0);
-    var deckId = C.clampInt(fval(form, 'deckId'), 1, 1e9, defaultDeckId());
-    if (!Store.getDeck(deckId)) deckId = defaultDeckId();
+    var rawDeckId = parseInt(fval(form, 'deckId'), 10);
+    var deckId = (rawDeckId > 0 && Store.getDeck(rawDeckId)) ? rawDeckId : 0;
+    if (!deckId) {
+      if (rawDeckId > 0) {
+        // 所选牌组在弹窗打开期间被另一标签页删掉了：刷新下拉让用户重选，不能悄悄把卡片塞进默认牌组
+        var deckSel = form.elements ? form.elements.deckId : null;
+        if (deckSel) deckSel.innerHTML = deckOptions(defaultDeckId());
+        C.toast('所选牌组已在其他标签页被删除，请重新选择牌组', 'err');
+        return;
+      }
+      deckId = defaultDeckId();
+    }
     var front = fval(form, 'front').trim();
     var back = fval(form, 'back').replace(/\s+$/, '');
     var tags = fval(form, 'tags');
     if (!front) { C.toast('正面不能为空', 'err'); return; }
     var cb = dialogCb;
     if (noteId > 0) {
-      Store.updateNote(noteId, deckId, front, back, tags);
+      var updated = Store.updateNote(noteId, deckId, front, back, tags);
+      if (!updated) {
+        // 卡片/笔记已被其他标签页删除：关掉过期弹窗并明确报错，不能误报“已保存修改”
+        C.closeModal();
+        C.toast('保存失败：这张卡片已在其他标签页被删除', 'err');
+        if (cb && cb.onDone) cb.onDone();
+        return;
+      }
       var savedEdit = Store.lastPersistOk !== false;
       C.closeModal();
       if (savedEdit) C.toast('已保存修改', 'ok');
@@ -298,6 +329,15 @@
     C.openDrawer(cardDrawerHtml(cardId));
   }
 
+  // 其他标签页同步后调用：详情抽屉里的卡片若已被删除，立即收起，避免继续展示一张“幽灵卡片”
+  function reconcileAfterSync() {
+    if (!drawerState) return '';
+    if (Store.getCard(drawerState.cardId)) return '';
+    drawerState = null;
+    C.closeDrawer();
+    return '这张卡片已在其他标签页被删除，已关闭详情';
+  }
+
   function refreshDrawer(action) {
     if (!drawerState) return;
     if (!Store.getCard(drawerState.cardId)) { C.closeDrawer(); drawerState = null; return; }
@@ -312,7 +352,12 @@
     var act = el.getAttribute('data-drawer-action');
     var cardId = drawerState.cardId;
     var c = Store.getCard(cardId);
-    if (!c) { C.closeDrawer(); return; }
+    if (!c) {
+      drawerState = null;
+      C.closeDrawer();
+      C.toast('这张卡片已在其他标签页被删除', 'err');
+      return;
+    }
     var cb = drawerState.onChanged;
     if (act === 'edit') {
       var noteId = c.noteId;
@@ -376,6 +421,7 @@
     openDeckDialog: openDeckDialog,
     openNoteDialog: openNoteDialog,
     openCardDrawer: openCardDrawer,
+    reconcileAfterSync: reconcileAfterSync,
     refreshDrawer: refreshDrawer,
     onDrawerAction: onDrawerAction,
     onModalSubmit: onModalSubmit

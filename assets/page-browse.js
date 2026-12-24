@@ -162,6 +162,8 @@
     },
     render: function () {
       Store.refresh();
+      // 筛选中的牌组被其他标签页删除后，下拉会回落显示“全部牌组”，筛选状态必须同步归零，不能拿已删 ID 继续筛出 0 张
+      if (st.deckId > 0 && !Store.getDeck(st.deckId)) { st.deckId = 0; st.selected = {}; }
       pruneSelection();
       var tags = Store.tagList();
       var selCount = selectedIds().length;

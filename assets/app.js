@@ -46,6 +46,7 @@
   var lastRenderDay = 0;
   var imeComposing = false;
   var imeEndGuardUntil = 0;
+  var lastSyncToast = '';
 
   function $(sel) { return document.querySelector(sel); }
   function pageInfo(id) { return PAGES[id] || EXTRA[id] || { label: id, icon: 'info', tab: '' }; }
@@ -573,6 +574,10 @@
     if (view && ae && view.contains(ae) && ae.tagName && /^(INPUT|TEXTAREA|SELECT)$/i.test(String(ae.tagName))) { syncPending = true; return false; }
     syncPending = false;
     if (!Store.syncFromStorage()) return false;
+    lastSyncToast = '';
+    if (root.FUI && root.FUI.reconcileAfterSync) {
+      try { lastSyncToast = root.FUI.reconcileAfterSync() || ''; } catch (e2) {}
+    }
     rerender(true);
     return true;
   }
@@ -584,7 +589,10 @@
     if (storageTimer) { try { root.clearTimeout(storageTimer); } catch (e2) {} }
     storageTimer = root.setTimeout(function () {
       storageTimer = 0;
-      if (resyncIfChanged()) C.toast('已同步其他标签页的数据更改', 'ok');
+      if (resyncIfChanged()) {
+        if (lastSyncToast) { C.toast(lastSyncToast, 'err'); lastSyncToast = ''; }
+        else C.toast('已同步其他标签页的数据更改', 'ok');
+      }
     }, 120);
   }
 

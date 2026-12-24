@@ -494,6 +494,16 @@
     if (dr) dr.innerHTML = '';
     document.documentElement.classList.remove('has-drawer');
     var prev = lastDrawerFocus; lastDrawerFocus = null;
+    // 弹窗盖在抽屉上时（例如正在编辑卡片、另一标签页把卡片删了导致抽屉收起），
+    // 焦点必须留在弹窗里，不能还给被遮住的页面按钮
+    var mr = document.getElementById('modalRoot');
+    if (mr && mr.querySelector('.modal')) {
+      if (!mr.contains(document.activeElement)) {
+        var mf = mr.querySelector(FOCUSABLE_SEL);
+        if (mf && mf.focus) { try { mf.focus({ preventScroll: true }); } catch (e) { try { mf.focus(); } catch (e2) {} } }
+      }
+      return;
+    }
     restoreFocus(prev);
   }
 

@@ -382,7 +382,8 @@
 
     updateNote: function (noteId, deckId, front, back, tags) {
       var n = this.getNote(noteId);
-      if (!n) return;
+      // 返回是否真的改到了笔记：多标签页下另一页可能已删除这条卡片，弹窗不能把“没找到”当成保存成功
+      if (!n) return false;
       n.deckId = deckId;
       n.front = front;
       n.back = back;
@@ -392,6 +393,7 @@
       // 不能只改 getCardByNote 取到的第一张，否则其余卡片会留在旧牌组、和笔记归属分裂。
       this.state.cards.forEach(function (c) { if (c.noteId === noteId) c.deckId = deckId; });
       this.persist();
+      return true;
     },
 
     deleteNote: function (noteId) {

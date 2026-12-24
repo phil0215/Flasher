@@ -257,6 +257,7 @@
     },
     render: function () {
       Store.refresh();
+      if (q.phase !== 'running' && q.deckId > 0 && !Store.getDeck(q.deckId)) q.deckId = 0;
       if (q.phase === 'setup') return renderSetup();
       if (q.phase === 'running') return renderRunning();
       return renderSummary();
