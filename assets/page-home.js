@@ -105,9 +105,13 @@
   function renderWeakCard() {
     var weakAll = Store.weakCards(0);
     var weak = weakAll.slice(0, 5);
+    var pausedWrong = Store.weakCards(0, true).filter(function (w) { return w.card.suspended === 1; });
     var body;
     if (weak.length === 0) {
-      body = '<div class="empty-inline">暂无错题记录。复习时评为「重来」或曾遗忘过的卡片会出现在这里。</div>';
+      body = pausedWrong.length > 0
+        ? '<div class="empty-inline">当前没有在学的错题；另有 ' + pausedWrong.length + ' 张错题已暂停，暂停期间不会出现在这里，也不会进入错题重练。</div>' +
+          '<div class="card-actions"><a class="btn btn-ghost btn-sm" href="wrong.html">' + icon('wrong', 15) + ' 去错题回顾查看</a></div>'
+        : '<div class="empty-inline">暂无错题记录。复习时评为「重来」或曾遗忘过的卡片会出现在这里。</div>';
     } else {
       body = '<ul class="mini-list">' + weak.map(function (w) {
         var note = Store.getNote(w.card.noteId);

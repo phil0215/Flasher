@@ -20,6 +20,7 @@
       phase: 'setup', deckId: cfg.deckId || 0, mode: cfg.mode || 'due', limit: cfg.limit || 0,
       order: cfg.order || '', tag: cfg.tag || '', timeLimit: cfg.timeLimit || 0,
       queue: [], idx: 0, revealed: false, cardShownAt: 0, startTs: 0, limitDeadline: 0,
+      accMs: 0, runStartTs: 0,
       results: [], undoStack: [], reason: '', summary: null, noSchedule: false, timerId: 0
     };
   }
@@ -68,13 +69,17 @@
     return { n: n, l: l, r: r, missing: missing };
   }
 
+  function activeElapsedMs() {
+    return (st.accMs || 0) + (st.runStartTs ? Math.max(0, Date.now() - st.runStartTs) : 0);
+  }
+
   function timerText() {
     if (!st.startTs) return '00:00';
     if (st.limitDeadline) {
       var remain = Math.max(0, Math.ceil((st.limitDeadline - Date.now()) / 1000));
       return '剩余 ' + C.fmtTimer(remain);
     }
-    return C.fmtTimer(Math.floor((Date.now() - st.startTs) / 1000));
+    return C.fmtTimer(Math.floor(activeElapsedMs() / 1000));
   }
 
   function tick() {
@@ -103,6 +108,7 @@
     st.queue = ids.slice();
     st.idx = 0; st.revealed = false; st.results = []; st.undoStack = [];
     st.startTs = Date.now(); st.cardShownAt = Date.now();
+    st.accMs = 0; st.runStartTs = st.startTs;
     st.phase = 'running'; st.reason = ''; st.summary = null;
     if (noSchedule !== undefined) st.noSchedule = !!noSchedule;
     st.limitDeadline = st.timeLimit > 0 ? Date.now() + st.timeLimit * 60000 : 0;
@@ -195,6 +201,8 @@
       st.phase = 'running';
       st.reason = '';
       st.summary = null;
+      // 从小结撤销返回做题时重新开始计活跃时间：小结页停留的时间不能算进学习用时
+      st.runStartTs = Date.now();
       // 小结页读了太久或原限时只剩几秒时，至少再给 1 分钟把刚撤销的这一张重新评完
       if (st.limitDeadline && st.limitDeadline < Date.now() + 60000) st.limitDeadline = Date.now() + 60000;
       startTimer();
@@ -219,7 +227,7 @@
       total: total, counts: counts, correct: correct,
       accuracy: total > 0 ? correct / total : 0,
       elapsedSum: elapsedSum, wrongIds: wrongIds,
-      wallMs: st.startTs ? (Date.now() - st.startTs) : 0,
+      wallMs: st.accMs || 0,
       reason: st.reason,
       pendingCount: pend.count || 0, pendingNextDueTs: pend.nextDueTs || 0
     };
@@ -227,6 +235,10 @@
 
   function finish(reason) {
     clearTimer();
+    if (st.runStartTs) {
+      st.accMs = activeElapsedMs();
+      st.runStartTs = 0;
+    }
     st.phase = 'summary';
     st.reason = reason || 'done';
     st.summary = computeSummary();
@@ -463,6 +475,26 @@
       '</div>';
   }
 
+  // 小结页「再来一轮（含 Enter 快捷键）」统一走这里：有队列就重开，没有就回到设置页并说明原因
+  function restartFromSummary() {
+    st.noSchedule = false;
+    var q2 = buildQueueFor(st);
+    if (q2.length === 0) {
+      var pend2 = Store.learningPending ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
+      if (pend2.count > 0) {
+        // 还有学习中的卡片没到时间：留在小结页，只提示大约多久后再来，避免把刚看完的小结清掉
+        var waitMin = Math.max(1, Math.ceil((pend2.nextDueTs - Date.now()) / 60000));
+        C.toast('还有 ' + pend2.count + ' 张学习/重学中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
+        return;
+      }
+      C.toast('当前条件下没有可学的卡片', 'err');
+      st.phase = 'setup';
+      root.FApp.rerender(true);
+      return;
+    }
+    startSession(q2, false);
+  }
+
   root.FApp.registerPage('study', {
     title: '开始学习',
     pickDeck: function () { return st.deckId > 0 ? st.deckId : 0; },
@@ -490,6 +522,7 @@
         if (q0.length > 0) {
           st.queue = q0.slice();
           st.startTs = Date.now(); st.cardShownAt = Date.now();
+          st.accMs = 0; st.runStartTs = st.startTs;
           st.phase = 'running'; st.noSchedule = false;
           st.limitDeadline = st.timeLimit > 0 ? Date.now() + st.timeLimit * 60000 : 0;
           startTimer();
@@ -556,21 +589,7 @@
         return true;
       }
       if (action === 'study-restart') {
-        st.noSchedule = false;
-        var q2 = buildQueueFor(st);
-        if (q2.length === 0) {
-          var pend2 = Store.learningPending ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
-          if (pend2.count > 0) {
-            var waitMin = Math.max(1, Math.ceil((pend2.nextDueTs - Date.now()) / 60000));
-            C.toast('还有 ' + pend2.count + ' 张学习/重学中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
-            return true;
-          }
-          C.toast('当前条件下没有可学的卡片', 'err');
-          st.phase = 'setup';
-          root.FApp.rerender(true);
-          return true;
-        }
-        startSession(q2, false);
+        restartFromSummary();
         return true;
       }
       return false;
@@ -598,16 +617,7 @@
           st.noSchedule = true;
           startSession(st.summary.wrongIds.slice(), true);
         } else {
-          st.noSchedule = false;
-          var q = buildQueueFor(st);
-          if (q.length > 0) startSession(q, false);
-          else {
-            var pend = Store.learningPending ? Store.learningPending(st.deckId, st.tag) : { count: 0, nextDueTs: 0 };
-            if (pend.count > 0) {
-              var waitMin = Math.max(1, Math.ceil((pend.nextDueTs - Date.now()) / 60000));
-              C.toast('还有 ' + pend.count + ' 张学习/重学中的卡片没到时间，约 ' + waitMin + ' 分钟后再来', 'err');
-            } else C.toast('当前条件下没有可学的卡片', 'err');
-          }
+          restartFromSummary();
         }
         return true;
       }

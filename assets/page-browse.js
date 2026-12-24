@@ -56,7 +56,11 @@
     var selCount = selectedIds().length;
     var hasFilter = !!(st.q || st.deckId || st.state !== 'all' || st.tag);
     var summary = '<div class="list-summary"><span>共 <b>' + all.length + '</b> 张卡片' + (selCount ? ' · 已选 <b>' + selCount + '</b> 张' : '') + '</span>' +
-      (hasFilter ? '<button class="link-btn" type="button" data-action="browse-reset">' + icon('refresh', 13) + ' 清空筛选</button>' : '') + '</div>';
+      '<span class="list-summary-actions">' +
+        // 「选择本页」必须放在批量栏外面：批量栏只有在已选卡片后才显示，把全选入口藏进去会出现“先勾一张才看见全选”的死循环
+        (rows.length > 0 ? '<button class="link-btn" type="button" data-action="browse-select-page">' + icon('check', 13) + ' 选择本页</button>' : '') +
+        (hasFilter ? '<button class="link-btn" type="button" data-action="browse-reset">' + icon('refresh', 13) + ' 清空筛选</button>' : '') +
+      '</span></div>';
     if (rows.length === 0) {
       return summary + '<div class="empty"><b>' + (hasFilter ? '没有符合条件的卡片' : '还没有卡片') + '</b><p>' + (hasFilter ? '试试修改搜索词、标签或筛选条件。' : '新建第一张卡片，或者先载入示例数据体验。') + '</p>' +
         '<div class="empty-actions">' +
@@ -183,7 +187,6 @@
       '</div>';
       var bulk = '<div class="bulk-bar' + (selCount > 0 ? ' show' : '') + '">' +
         '<span class="bulk-info">已选 <b>' + selCount + '</b> 张</span>' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-action="browse-select-page">选择本页</button>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-action="browse-clear-selection">清空选择</button>' +
         '<span class="bulk-spacer"></span>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-action="browse-bulk-move">' + icon('folder', 14) + ' 移动到牌组</button>' +

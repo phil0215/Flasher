@@ -1038,8 +1038,7 @@
       });
       var roots = this.state.decks.filter(function (d) { return d.parentId <= 0 || !self.getDeck(d.parentId); });
       return roots.map(function (d) {
-        var ids = self.descendants(d.id);
-        return { deck: d, total: map[d.id].total, due: map[d.id].due, children: ids.length - 1 };
+        return { deck: d, total: map[d.id].total, due: map[d.id].due, children: self.childrenOf(d.id).length };
       }).sort(function (a, b) { return b.total - a.total || a.deck.id - b.deck.id; });
     },
 

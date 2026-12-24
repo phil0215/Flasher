@@ -32,6 +32,7 @@
     return {
       phase: 'setup', deckId: cfg.deckId || 0, count: cfg.count != null ? cfg.count : 20, tag: cfg.tag || '',
       queue: [], idx: 0, revealed: false, results: [], startTs: 0, cardShownAt: 0,
+      accMs: 0, runStartTs: 0,
       reason: '', fromWrong: false
     };
   }
@@ -40,15 +41,20 @@
     return Store.buildQueue(q.deckId, { mode: 'random', tag: q.tag, limit: q.count });
   }
 
+  function activeElapsedMs() {
+    return (q.accMs || 0) + (q.runStartTs ? Math.max(0, Date.now() - q.runStartTs) : 0);
+  }
+
   function timerText() {
     if (!q.startTs) return '00:00';
-    return C.fmtTimer(Math.floor((Date.now() - q.startTs) / 1000));
+    return C.fmtTimer(Math.floor(activeElapsedMs() / 1000));
   }
 
   function start(ids, fromWrong) {
     q.queue = ids.slice();
     q.idx = 0; q.revealed = false; q.results = [];
     q.startTs = Date.now(); q.cardShownAt = Date.now();
+    q.accMs = 0; q.runStartTs = q.startTs;
     q.phase = 'running'; q.fromWrong = !!fromWrong; q.reason = '';
     startTimer();
     root.FApp.rerender(false);
@@ -75,6 +81,10 @@
 
   function finish(reason) {
     clearTimer();
+    if (q.runStartTs) {
+      q.accMs = activeElapsedMs();
+      q.runStartTs = 0;
+    }
     q.phase = 'summary';
     q.reason = reason || 'done';
     root.FApp.rerender(false);
@@ -83,7 +93,7 @@
 
   function exitQuiz() {
     if (q.phase !== 'running') return;
-    if (q.results.length === 0) { clearTimer(); q.phase = 'setup'; root.FApp.rerender(true); return; }
+    if (q.results.length === 0) { clearTimer(); q.runStartTs = 0; q.phase = 'setup'; root.FApp.rerender(true); return; }
     var left = Math.max(0, q.queue.length - q.results.length);
     C.openConfirm({
       title: '结束本次抽查？',
@@ -111,7 +121,11 @@
     if (fromSummary) q.reason = '';
     q.revealed = true;
     q.cardShownAt = Date.now();
-    if (fromSummary) startTimer();
+    if (fromSummary) {
+      // 小结页停留时间不算抽查用时；撤销后从当前时刻继续累计
+      q.runStartTs = Date.now();
+      startTimer();
+    }
     C.toast('已撤销上一题');
     root.FApp.rerender(true);
     focusMain();
