@@ -105,8 +105,18 @@
 
   // ---------- 开始 / 推进 / 评分 / 结算 ----------
   function startSession(ids, noSchedule) {
+    // 另一标签页可能刚新增 / 删掉 / 暂停了卡片：先合并最新库再剔除失效 ID，避免带着旧队列开局或渲染到不存在的卡片
+    Store.syncBeforeWrite();
+    var clean = (ids || []).filter(function (id) {
+      var c = Store.getCard(id);
+      return !!c && c.suspended !== 1;
+    });
+    if (clean.length === 0) {
+      C.toast('所选卡片已在其他标签页被删除或暂停，没有可练习的卡片', 'err');
+      return false;
+    }
     clearTimer();
-    st.queue = ids.slice();
+    st.queue = clean;
     st.idx = 0; st.revealed = false; st.results = []; st.undoStack = [];
     st.startTs = Date.now(); st.cardShownAt = Date.now();
     st.accMs = 0; st.runStartTs = st.startTs;
@@ -116,6 +126,7 @@
     startTimer();
     root.FApp.rerender(false);
     if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} }
+    return true;
   }
 
   function waitingLearn(c) {
@@ -129,13 +140,13 @@
     while (st.idx < st.queue.length && guard < limit) {
       var id = st.queue[st.idx];
       var c = Store.getCard(id);
-      if (!c) { st.queue.splice(st.idx, 1); guard++; continue; }
+      if (!c || c.suspended === 1) { st.queue.splice(st.idx, 1); guard++; continue; }
       if (!isNoSched() && waitingLearn(c)) {
         // 学习中的卡片还没到下一次出现时间：如果后面还有别的卡片，就挪到队尾
         var hasOther = false;
         for (var j = st.idx + 1; j < st.queue.length; j++) {
           var o = Store.getCard(st.queue[j]);
-          if (!o) continue;
+          if (!o || o.suspended === 1) continue;
           if (!waitingLearn(o)) { hasOther = true; break; }
         }
         if (hasOther) { st.queue.splice(st.idx, 1); st.queue.push(id); guard++; continue; }
@@ -149,15 +160,27 @@
     st.cardShownAt = Date.now();
   }
 
+  function skipStaleCard() {
+    C.toast('这张卡片已在其他标签页被删除或暂停，已自动跳过', 'err');
+    st.queue.splice(st.idx, 1);
+    advance();
+    root.FApp.rerender(true);
+  }
+
   function grade(g) {
     if (st.phase !== 'running' || !st.revealed) return;
     if (!(g >= 0 && g <= 3)) return;
+    // 学习进行中页面同步会被延后；评分前必须先把另一标签页的新增 / 编辑合并进来，
+    // 否则这次 persist 会把本页旧 state 整份写回，覆盖掉另一页刚添加的卡片。
+    Store.syncBeforeWrite();
     var card = Store.getCard(st.queue[st.idx]);
-    if (!card) { st.idx++; advance(); root.FApp.rerender(true); return; }
+    if (!card || card.suspended === 1) { skipStaleCard(); return; }
     var elapsed = Math.max(0, Math.round((Date.now() - st.cardShownAt) / 1000));
     var deck = Store.getDeck(card.deckId) || Store.state.decks[0];
     var noSched = isNoSched();
     var res = Store.gradeCard(card, g, deck, elapsed, noSched);
+    if (!res) { skipStaleCard(); return; }
+    card = res.card || card;
     if (!noSched && Store.lastPersistOk === false) {
       C.toast('评分已应用到当前页面，但写入本机存储失败，刷新后会恢复原评分；请先导出备份', 'err');
     }
@@ -187,8 +210,23 @@
   function undo() {
     var wasSummary = st.phase === 'summary';
     if ((st.phase !== 'running' && !wasSummary) || st.undoStack.length === 0) return;
-    var u = st.undoStack.pop();
-    Store.undoGrade(u.snapshot, u.revlogId);
+    var u = st.undoStack[st.undoStack.length - 1];
+    if (u.revlogId > 0) {
+      // 撤销同样会写回整份 state：先合并其他标签页的更新，再还原被撤销的卡片与记录
+      Store.syncBeforeWrite();
+      if (!Store.getCard(u.snapshot.id)) {
+        st.undoStack.pop();
+        st.results.pop();
+        if (wasSummary) { st.summary = computeSummary(); st.summary.wallMs = st.accMs || 0; }
+        C.toast('这张卡片已在其他标签页被删除，无法撤销这次评分', 'err');
+        root.FApp.rerender(true);
+        focusMain();
+        return;
+      }
+    }
+    st.undoStack.pop();
+    // 随机 / 专项练习没有改过卡片、也没写复习记录，撤销时不能多余地 persist（否则既无必要，也可能覆盖别的标签页）
+    if (u.revlogId > 0) Store.undoGrade(u.snapshot, u.revlogId);
     st.results.pop();
     if (u.appended) {
       for (var i = st.queue.length - 1; i > u.idx; i--) {
@@ -208,9 +246,27 @@
       if (st.limitDeadline && st.limitDeadline < Date.now() + 60000) st.limitDeadline = Date.now() + 60000;
       startTimer();
     }
-    C.toastSaved(Store.lastPersistOk !== false, '已撤销上一张评分', '已撤销上一张评分，但写入本机存储失败，刷新后这次评分可能仍在；请先导出备份');
+    if (u.revlogId > 0) C.toastSaved(Store.lastPersistOk !== false, '已撤销上一张评分', '已撤销上一张评分，但写入本机存储失败，刷新后这次评分可能仍在；请先导出备份');
+    else C.toast('已撤销上一张评分', 'ok');
     root.FApp.rerender(true);
     focusMain();
+  }
+
+  // 小结页「加强重练错题」：另一标签页可能已删掉 / 暂停部分错题，先按最新库过滤并同步小结里的数量
+  function redoWrongFromSummary() {
+    if (!st.summary || !st.summary.wrongIds || st.summary.wrongIds.length === 0) return;
+    Store.syncBeforeWrite();
+    var liveWrong = st.summary.wrongIds.filter(function (id) {
+      var c = Store.getCard(id);
+      return !!c && c.suspended !== 1;
+    });
+    st.summary.wrongIds = liveWrong;
+    if (liveWrong.length === 0) {
+      startSession([], true);
+      root.FApp.rerender(true);
+      return;
+    }
+    startSession(liveWrong, true);
   }
 
   function computeSummary() {
@@ -488,6 +544,8 @@
 
   // 小结页「再来一轮（含 Enter 快捷键）」统一走这里：有队列就重开，没有就回到设置页并说明原因
   function restartFromSummary() {
+    // 小结页不是忙碌态：先合并学习期间另一标签页写入的卡片 / 删除，再按最新库组队列
+    Store.syncBeforeWrite();
     // 加强练习（无调度重练）的「再来一轮」应重练同一批卡片：不能切回普通调度后提示“还有学习卡片没到时间”卡在小结页
     if (st.noSchedule && st.mode !== 'cram' && st.mode !== 'random') {
       var extraIds = (st.queue || []).filter(function (id) {
@@ -578,6 +636,7 @@
         return true;
       }
       if (action === 'study-start') {
+        Store.syncBeforeWrite();
         var q = buildQueueFor(st);
         if (q.length === 0) { C.toast('当前条件下没有可学的卡片', 'err'); return true; }
         st.noSchedule = false;
@@ -600,6 +659,15 @@
         var c = st.phase === 'running' ? Store.getCard(st.queue[st.idx]) : null;
         if (c) {
           var on = Store.toggleMark(c.id);
+          if (on === null || on === undefined) {
+            // 另一标签页刚删了当前卡片：星标不能写进已删 ID，队列跳到下一张
+            C.toast('这张卡片已在其他标签页被删除，已自动跳过', 'err');
+            st.queue.splice(st.idx, 1);
+            advance();
+            root.FApp.rerender(true);
+            focusMain();
+            return true;
+          }
           C.toastSaved(Store.lastPersistOk !== false, on ? '已加星标' : '已取消星标', '星标只保留在当前页面，写入本机存储失败，刷新后会恢复原状态；请先导出备份');
           root.FApp.rerender(true);
           focusMain();
@@ -607,10 +675,7 @@
         return true;
       }
       if (action === 'study-redo-wrong') {
-        if (st.summary && st.summary.wrongIds.length > 0) {
-          st.noSchedule = true;
-          startSession(st.summary.wrongIds.slice(), true);
-        }
+        redoWrongFromSummary();
         return true;
       }
       if (action === 'study-restart') {
@@ -639,8 +704,7 @@
       }
       if (st.phase === 'summary' && ev.key === 'Enter') {
         if (st.summary && st.summary.wrongIds.length > 0) {
-          st.noSchedule = true;
-          startSession(st.summary.wrongIds.slice(), true);
+          redoWrongFromSummary();
         } else {
           restartFromSummary();
         }

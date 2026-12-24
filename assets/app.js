@@ -264,6 +264,8 @@
   }
 
   function toggleTheme() {
+    // 主题偏好也要写回整份 state：先合并其他标签页刚写入的数据，避免切个深浅色把别人刚加的卡片覆盖掉
+    Store.syncBeforeWrite();
     var dark = C.isDark();
     Store.state.settings.colorMode = dark ? 'light' : 'dark';
     var saved = Store.persist();

@@ -90,6 +90,8 @@
     reader.onload = function () {
       try {
         var data = JSON.parse(String(reader.result || ''));
+        // 导入是追加：先把其他标签页的新数据合并进当前 state，避免导入时覆盖对方刚写入的卡片
+        Store.syncBeforeWrite();
         var added = DB.importBackup(Store.state, data) || {};
         var saved = Store.persist();
         root.FApp.rerender(false);
@@ -191,6 +193,7 @@
     },
     onChange: function (t) {
       if (!t) return;
+      Store.syncBeforeWrite();
       var st = Store.state.settings;
       if (t.id === 'customColor') {
         var hex = C.tryNormalizeHex(t.value) || st.customHex;
@@ -244,6 +247,7 @@
       }
     },
     onAction: function (action, el) {
+      Store.syncBeforeWrite();
       var st = Store.state.settings;
       if (action === 'set-colormode') {
         var mode = el.getAttribute('data-mode');

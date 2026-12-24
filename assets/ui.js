@@ -98,6 +98,8 @@
   }
 
   function submitDeckForm(form) {
+    // 弹窗打开期间另一标签页可能改过数据：先合并最新库，再校验父级 / 重名目标并保存
+    Store.syncBeforeWrite();
     var id = C.clampInt(fval(form, 'id'), 0, 1e9, 0);
     var name = fval(form, 'name').trim().slice(0, 40);
     if (!name) { C.toast('请输入牌组名称', 'err'); return; }
@@ -197,6 +199,8 @@
   }
 
   function submitNoteForm(form, ev) {
+    // 先合并其他标签页刚写入的数据，避免用本页旧 state 保存时覆盖掉另一页刚新增 / 修改的卡片
+    Store.syncBeforeWrite();
     var noteId = C.clampInt(fval(form, 'noteId'), 0, 1e9, 0);
     var rawDeckId = parseInt(fval(form, 'deckId'), 10);
     var deckId = (rawDeckId > 0 && Store.getDeck(rawDeckId)) ? rawDeckId : 0;
@@ -231,7 +235,14 @@
       if (cb && cb.onDone) cb.onDone();
       return;
     }
-    Store.addNote(deckId, front, back, tags);
+    var newNid = Store.addNote(deckId, front, back, tags);
+    if (!newNid) {
+      // 校验之后牌组恰好被另一标签页删除：保留草稿，刷新下拉让用户重选
+      var deckSel2 = form.elements ? form.elements.deckId : null;
+      if (deckSel2) deckSel2.innerHTML = deckOptions(defaultDeckId());
+      C.toast('所选牌组已在其他标签页被删除，请重新选择牌组', 'err');
+      return;
+    }
     var savedAdd = Store.lastPersistOk !== false;
     if (!savedAdd) {
       C.closeModal();
@@ -349,6 +360,8 @@
 
   function onDrawerAction(el) {
     if (!drawerState) return;
+    // 抽屉操作前也先合并最新库：避免在同步防抖窗口内用旧 state 写回，把另一页刚删的卡片复活或覆盖新卡片
+    Store.syncBeforeWrite();
     var act = el.getAttribute('data-drawer-action');
     var cardId = drawerState.cardId;
     var c = Store.getCard(cardId);
@@ -368,6 +381,13 @@
       });
     } else if (act === 'mark') {
       var on = Store.toggleMark(cardId);
+      if (on === null || on === undefined) {
+        drawerState = null;
+        C.closeDrawer();
+        C.toast('这张卡片已在其他标签页被删除', 'err');
+        if (cb) cb();
+        return;
+      }
       C.toastSaved(Store.lastPersistOk !== false, on ? '已加星标' : '已取消星标', '星标只保留在当前页面，写入本机存储失败，刷新后会恢复原状态；请先导出备份');
       refreshDrawer('mark');
       if (cb) cb();
@@ -385,10 +405,11 @@
         onOk: function () {
           if (drawerState) drawerState.onChanged = null;
           // 只删当前这张卡片的记录与星标；共享同一笔记的其他卡片保留下来，最后一张删完才清理笔记
-          Store.deleteCards([cardId]);
+          var delRemoved = Store.deleteCards([cardId]);
           var delSaved = Store.lastPersistOk !== false;
           C.closeDrawer(); drawerState = null;
-          C.toastSaved(delSaved, '已删除卡片', '已从当前页面删除卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');
+          if (delRemoved > 0) C.toastSaved(delSaved, '已删除卡片', '已从当前页面删除卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');
+          else C.toast('这张卡片已在其他标签页被删除', 'err');
           if (cb) cb();
         }
       });

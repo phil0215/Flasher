@@ -51,7 +51,17 @@
   }
 
   function start(ids, fromWrong) {
-    q.queue = ids.slice();
+    // 另一标签页可能刚删掉 / 暂停了要抽查的卡片：先合并最新库并剔除失效 ID，避免渲染到不存在的卡片
+    Store.syncBeforeWrite();
+    var clean = (ids || []).filter(function (id) {
+      var c = Store.getCard(id);
+      return !!c && c.suspended !== 1;
+    });
+    if (clean.length === 0) {
+      C.toast('所选卡片已在其他标签页被删除或暂停，没有可抽查的卡片', 'err');
+      return false;
+    }
+    q.queue = clean;
     q.idx = 0; q.revealed = false; q.results = [];
     q.startTs = Date.now(); q.cardShownAt = Date.now();
     q.accMs = 0; q.runStartTs = q.startTs;
@@ -59,6 +69,7 @@
     startTimer();
     root.FApp.rerender(false);
     if (root.scrollTo) { try { root.scrollTo(0, 0); } catch (e) {} }
+    return true;
   }
 
   function answer(ok) {
@@ -105,6 +116,7 @@
   }
 
   function redoWrong() {
+    Store.syncBeforeWrite();
     var wrong = q.results.filter(function (r) { return !r.ok; }).map(function (r) { return r.cardId; });
     if (wrong.length === 0) { C.toast('没有错题啦'); return; }
     start(wrong, true);
@@ -273,6 +285,7 @@
     },
     onAction: function (action, el) {
       if (action === 'quiz-start') {
+        Store.syncBeforeWrite();
         var ids = drawQueue();
         if (ids.length === 0) { C.toast('没有可抽查的卡片', 'err'); return true; }
         start(ids, false);
@@ -287,6 +300,7 @@
       if (action === 'quiz-exit') { exitQuiz(); return true; }
       if (action === 'quiz-redo-wrong') { redoWrong(); return true; }
       if (action === 'quiz-again') {
+        Store.syncBeforeWrite();
         var again = drawQueue();
         if (again.length === 0) { C.toast('没有可抽查的卡片', 'err'); return true; }
         start(again, false);
@@ -311,6 +325,7 @@
           var wrong = q.results.filter(function (r) { return !r.ok; });
           if (wrong.length > 0) redoWrong();
           else {
+            Store.syncBeforeWrite();
             var ids = drawQueue();
             if (ids.length > 0) start(ids, false);
             else C.toast('没有可抽查的卡片', 'err');

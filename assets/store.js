@@ -69,6 +69,13 @@
       return ok;
     },
 
+    // 写入前先把其他标签页刚写入的数据合并进来：学习进行中或弹窗打开时页面同步会被延后，
+    // 若直接 persist，本页的旧 state 会整份覆盖另一标签页刚新增 / 修改的卡片、牌组与复习记录。
+    // 本页写入失败（lastPersistOk=false）时保持内存数据，不能被存储里的旧内容冲掉。
+    syncBeforeWrite: function () {
+      return this.syncFromStorage();
+    },
+
     // 本页内存数据可能落后于本机存储：其他标签页写入（storage 事件）或浏览器后退从 bfcache 恢复（pageshow）。
     // 只有存储里的原始文本确实变了才重新读取并重算，返回 true 让调用方重绘；没变、或本页刚写入失败（改动只在内存里）时返回 false，不打断用户。
     syncFromStorage: function () {
@@ -308,6 +315,7 @@
 
     // ---------- 牌组操作 ----------
     saveDeck: function (data) {
+      this.syncBeforeWrite();
       var d;
       if (data.id > 0) {
         d = this.getDeck(data.id);
@@ -338,6 +346,7 @@
     },
 
     deleteDeck: function (id) {
+      this.syncBeforeWrite();
       var ids = this.descendants(id);
       var idset = {};
       ids.forEach(function (x) { idset[x] = true; });
@@ -365,6 +374,8 @@
 
     // ---------- 笔记 / 卡片操作 ----------
     addNote: function (deckId, front, back, tags) {
+      this.syncBeforeWrite();
+      if (!this.getDeck(deckId)) return 0;
       var t = Date.now();
       var nid = DB.nextId(this.state, 'note');
       var cid = DB.nextId(this.state, 'card');
@@ -381,6 +392,7 @@
     },
 
     updateNote: function (noteId, deckId, front, back, tags) {
+      this.syncBeforeWrite();
       var n = this.getNote(noteId);
       // 返回是否真的改到了笔记：多标签页下另一页可能已删除这条卡片，弹窗不能把“没找到”当成保存成功
       if (!n) return false;
@@ -397,6 +409,7 @@
     },
 
     deleteNote: function (noteId) {
+      this.syncBeforeWrite();
       var cardIds = {};
       this.state.cards = this.state.cards.filter(function (c) {
         if (c.noteId === noteId) { cardIds[c.id] = true; return false; }
@@ -410,6 +423,7 @@
 
     // 批量删除卡片（连同没有其他卡片引用的笔记与对应复习记录）
     deleteCards: function (cardIds) {
+      this.syncBeforeWrite();
       var idset = {};
       (cardIds || []).forEach(function (id) { idset[id] = true; });
       var removed = 0;
@@ -429,6 +443,7 @@
 
     // 批量移动卡片到指定牌组
     moveCards: function (cardIds, deckId) {
+      this.syncBeforeWrite();
       if (!this.getDeck(deckId)) return 0;
       var idset = {};
       (cardIds || []).forEach(function (id) { idset[id] = true; });
@@ -456,6 +471,7 @@
     },
 
     setSuspend: function (cardId, suspended) {
+      this.syncBeforeWrite();
       var c = this.getCard(cardId);
       if (!c) return;
       c.suspended = suspended ? 1 : 0;
@@ -463,6 +479,7 @@
     },
 
     suspendCards: function (cardIds, suspended) {
+      this.syncBeforeWrite();
       var idset = {};
       (cardIds || []).forEach(function (id) { idset[id] = true; });
       var changed = 0;
@@ -480,6 +497,9 @@
     },
 
     toggleMark: function (cardId) {
+      this.syncBeforeWrite();
+      // 卡片已被其他标签页删除：不能把已删 ID 塞进星标列表
+      if (!this.getCard(cardId)) return null;
       if (!this.state.marked) this.state.marked = [];
       var i = this.state.marked.indexOf(cardId);
       var on;
@@ -651,9 +671,14 @@
 
     // 评分：返回快照与 revlog id 供撤销；cram=true 时不改调度、不写 revlog（用于专项练习 / 随机抽查）
     gradeCard: function (card, grade, deck, elapsedSec, cram) {
+      if (!cram) this.syncBeforeWrite();
+      var liveCard = (card && card.id) ? this.getCard(card.id) : null;
+      if (liveCard) card = liveCard;
+      else if (!cram) return null;
+      if (!card) return null;
       var wasReview = card.state === S.STATE_REVIEW;
       var snapshot = JSON.parse(JSON.stringify(card));
-      if (cram) return { snapshot: snapshot, revlogId: -1 };
+      if (cram) return { snapshot: snapshot, revlogId: -1, card: card };
       var ts = Date.now();
       S.applyGrade(card, grade, deck, ts);
       var revlogId = DB.nextId(this.state, 'revlog');
@@ -665,15 +690,19 @@
         phase: wasReview ? 1 : 0
       });
       this.persist();
-      return { snapshot: snapshot, revlogId: revlogId };
+      return { snapshot: snapshot, revlogId: revlogId, card: card };
     },
 
     undoGrade: function (snapshot, revlogId) {
+      this.syncBeforeWrite();
       var card = this.getCard(snapshot.id);
       if (card) {
+        var keepSuspended = card.suspended;
         var keys = ['noteId', 'deckId', 'state', 'dueTs', 'dueDay', 'interval', 'ease', 'step',
           'lapses', 'suspended', 'lastDay', 'firstDay', 'created'];
         for (var i = 0; i < keys.length; i++) card[keys[i]] = snapshot[keys[i]];
+        // 撤销评分只还原调度字段；评分后另一标签页对这张卡片的暂停操作不能被顺手撤销
+        if (snapshot.suspended !== keepSuspended) card.suspended = keepSuspended;
       }
       if (revlogId > 0) {
         this.state.revlog = this.state.revlog.filter(function (r) { return r.id !== revlogId; });
@@ -1046,6 +1075,7 @@
 
     // 追加示例数据
     seedDemo: function () {
+      this.syncBeforeWrite();
       var res = DB.seedDemo(this.state);
       res.saved = this.persist();
       return res;

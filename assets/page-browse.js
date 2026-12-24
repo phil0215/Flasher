@@ -115,6 +115,7 @@
   }
 
   function openBulkMove() {
+    Store.syncBeforeWrite();
     var ids = selectedIds();
     if (ids.length === 0) return;
     var first = Store.getCard(ids[0]);
@@ -142,7 +143,8 @@
         var removed = Store.deleteCards(ids);
         var saved = Store.lastPersistOk !== false;
         st.selected = {};
-        C.toastSaved(saved, '已删除 ' + removed + ' 张卡片', '已从当前页面删除 ' + removed + ' 张卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');
+        if (removed > 0) C.toastSaved(saved, '已删除 ' + removed + ' 张卡片', '已从当前页面删除 ' + removed + ' 张卡片，但写入本机存储失败，刷新后会恢复；请先导出备份');
+        else C.toast('所选卡片已在其他标签页被删除', 'err');
         root.FApp.rerender(true);
       }
     });
@@ -253,11 +255,23 @@
       if (action === 'browse-clear-selection') { st.selected = {}; root.FApp.rerender(true); return true; }
       if (action === 'browse-bulk-move') { openBulkMove(); return true; }
       if (action === 'browse-bulk-move-ok') {
+        Store.syncBeforeWrite();
         var sel = document.getElementById('bulkMoveSelect');
         var target = sel ? (parseInt(sel.value, 10) || 0) : 0;
         var ids = selectedIds();
         var deck = Store.getDeck(target);
-        if (ids.length === 0 || !deck) { C.toast('请选择目标牌组', 'err'); return true; }
+        if (ids.length === 0) {
+          C.closeModal();
+          C.toast('所选卡片已在其他标签页被删除', 'err');
+          root.FApp.rerender(true);
+          return true;
+        }
+        if (!deck) {
+          // 目标牌组已被另一标签页删除：刷新下拉让用户重选，不能拿已删 ID 移动后误报“无需移动”
+          if (sel) sel.innerHTML = FUI.deckOptions(FUI.defaultDeckId());
+          C.toast('目标牌组已在其他标签页被删除，请重新选择', 'err');
+          return true;
+        }
         var moved = Store.moveCards(ids, target);
         C.closeModal();
         if (moved > 0) {
